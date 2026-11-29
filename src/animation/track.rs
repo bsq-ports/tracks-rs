@@ -1,5 +1,5 @@
 use std::{fmt::Display, rc::Rc, str::FromStr};
-
+use std::fmt::Formatter;
 use crate::{
     animation::property::{PathProperty, ValueProperty},
     base_value::WrapBaseValueType,
@@ -105,6 +105,7 @@ pub enum PropertyNames {
 
 /// A PathPropertiesMap holds a collection of PathProperties associated with a Track.
 /// Fast access to common path properties is provided via dedicated fields.
+#[cfg_attr(feature = "debug", derive(Debug))]
 #[derive(Clone)]
 pub struct PathPropertiesMap {
     pub path_properties: ahash::AHashMap<String, PathProperty>,
@@ -125,6 +126,7 @@ pub struct PathPropertiesMap {
 
 /// A PropertiesMap holds a collection of ValueProperties associated with a Track.
 /// Fast access to common properties is provided via dedicated fields.
+#[cfg_attr(feature = "debug", derive(Debug))]
 #[derive(Clone)]
 pub struct PropertiesMap {
     pub properties: ahash::AHashMap<String, ValueProperty>,
@@ -171,6 +173,17 @@ pub struct Track {
     // hashset but must be insertion ordered
     game_objects: Vec<GameObject>,
     game_object_callbacks: Vec<Rc<dyn GameObjectCallback>>,
+}
+
+#[cfg(feature = "debug")]
+impl std::fmt::Debug for Track {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Track")
+            .field("name", &self.name)
+            .field("properties", &self.properties)
+            .field("path_properties", &self.path_properties)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Track {
