@@ -175,6 +175,7 @@ pub struct Track {
     game_object_callbacks: Vec<Rc<dyn GameObjectCallback>>,
 }
 
+// Track requires manual impl since dyn GameObjectCallback can't implement Debug
 #[cfg(feature = "debug")]
 impl std::fmt::Debug for Track {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
@@ -182,6 +183,7 @@ impl std::fmt::Debug for Track {
             .field("name", &self.name)
             .field("properties", &self.properties)
             .field("path_properties", &self.path_properties)
+            .field("game_objects", &self.game_objects)
             .finish_non_exhaustive()
     }
 }
