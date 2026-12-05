@@ -25,7 +25,7 @@ use crate::base_provider_context::BaseProviderContext;
 use crate::base_value::WrapBaseValueType;
 use crate::modifiers::ModifierLike;
 use crate::point_data::PointDataLike;
-use crate::providers::ValueProvider;
+use crate::providers::{r#static, AbstractValueProvider, ValueProvider};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub enum GroupType {
@@ -208,7 +208,8 @@ where
             }
 
             // Create point data only if we have values
-            let Some(vs) = vals else { continue };
+            let Some(mut vs) = vals else { continue };
+
 
             let point_data = Self::create_point_data(
                 vs.into(),
@@ -271,6 +272,13 @@ where
                 }
             }
             #[inline]
+            fn time(&self) -> f32 {
+                match self {
+                    Self::Plain(_) => 0.,
+                    Self::Full(p) => p.time,
+                }
+            }
+            #[inline]
             fn easing(&self) -> NoodleEasing {
                 match self {
                     Self::Plain(_) => None,
@@ -306,10 +314,12 @@ where
         for point in array {
             if point.values().is_empty() { continue }
             use crate::prelude::load_values;
+            let time = point.time();
             let easing = point.easing();
             let spline = point.spline();
             let flags = point.flags();
-            let values = load_values(point.values(), context);
+            let mut values = load_values(point.values(), context);
+            values.push(ValueProvider::Static(r#static::StaticValues::new(vec![time], false)));
             let modifiers = point
                 .modifiers()
                 .iter()

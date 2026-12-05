@@ -13,7 +13,6 @@ pub mod r#static;
 #[cfg(feature = "json")]
 use serde_json::Value as JsonValue;
 use smallvec::SmallVec;
-use crate::providers::r#static::StaticValues;
 
 pub type ValueProviderValues = SmallVec<[f32; 5]>;
 
