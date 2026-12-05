@@ -64,8 +64,8 @@ log = "0.4"
 slotmap = "1"
 smallvec = "1.16"
 serde = { version = "1", optional = true, features = ["derive"] }
-#bs-mapping-data = { path = "../BsDataUtils/bs_mapping_data", default-features = false, features = ["v2", "v3", "noodle", "chroma", "debug"] }
-bs-mapping-data = { git = "https://github.com/TotalBS-Dev/BsDataUtils", default-features = false, features = ["v2", "v3", "noodle", "chroma", "debug"] }
+bs-mapping-data = { path = "../BsDataUtils/bs_mapping_data", default-features = false, features = ["v2", "v3", "noodle", "chroma", "debug"] }
+#bs-mapping-data = { git = "https://github.com/TotalBS-Dev/BsDataUtils", default-features = false, features = ["v2", "v3", "noodle", "chroma", "debug"] }
 
 
 [build-dependencies]

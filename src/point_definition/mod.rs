@@ -123,8 +123,7 @@ where
     ///
     /// Accepted input shapes (compat with Heck spec):
     /// - An array of points: `[[p0], [p1], ...]` (each point is itself an array)
-    /// - A single point shorthand: `[v0, v1, ..., time]` (top-level array that is not an array-of-arrays)
-    /// - A single-point-without-time shorthand: `[v0, v1, ...]` — this will be treated as time `0`.
+    /// - A single point shorthand: `[v0, v1, ...]` (top-level array that is not an array-of-arrays) — this will be treated as time `0`.
     ///
     /// This method normalizes the input into an array-of-points form and then groups values/modifiers/flags
     /// for each point. It is defensive: non-array input or empty arrays return `Self::default()`.
@@ -156,6 +155,7 @@ where
             }
 
             let mut easing = NoodleEasing::EaseLinear;
+            let mut spline = None;
             let mut modifiers: Option<Vec<Self::Modifier>> = None;
             let mut flags: Option<Vec<PointFlag>> = None;
             let mut vals: Option<Vec<ValueProvider>> = None;
@@ -178,37 +178,38 @@ where
                         );
                     }
                     GroupType::Flag => {
-                        // Convert the group values (group.1) into a Vec<String>
+                        let mut got_easing = false;
+                        let mut got_spline = false;
                         let flags_vec: Vec<PointFlag> = group
                             .1
                             .iter()
-                            .filter_map(|v| v.as_str().map(|s| PointFlag::from_str(s).unwrap()))
+                            .filter_map(|v| {
+                                if let Some(s) = v.as_str() {
+                                    if !got_easing && s.starts_with("ease") {
+                                        easing = NoodleEasing::from_str(s).unwrap_or(NoodleEasing::EaseLinear);
+                                        got_easing = true;
+                                        None
+                                    } else if !got_spline && s.starts_with("spline") {
+                                        spline = Some(Spline::from_str(s).unwrap());
+                                        got_spline = true;
+                                        None
+                                    } else {
+                                        Some(PointFlag::from_str(s).unwrap())
+                                    }
+                                } else {
+                                    None
+                                }
+                            })
                             .collect();
 
-                        // Set the flags collected from the group.
                         flags = Some(flags_vec);
 
-                        // Find the first flag starting with "ease" just like in the C# code.
-                        if let Some(ref flags_inner) = flags
-                            && let Some(easing_string) =
-                                flags_inner
-                                    .iter()
-                                    .find_map(|flag| if let PointFlag::Unknown(s) = flag
-                                    && s.starts_with("ease"){
-                                        Some(s)
-                                    } else {
-                                        None
-                                    })
-                        {
-                            easing =
-                                NoodleEasing::from_str(easing_string).unwrap_or(NoodleEasing::EaseLinear);
-                        }
                     }
                 }
             }
 
             // Create point data only if we have values
-            let Some(mut vs) = vals else { continue };
+            let Some(vs) = vals else { continue };
 
 
             let point_data = Self::create_point_data(
@@ -216,7 +217,7 @@ where
                 modifiers.unwrap_or_default(),
                 &flags.unwrap_or_default(),
                 easing,
-                None,
+                spline.as_ref(),
                 context,
             );
             points.push(point_data);
@@ -319,7 +320,10 @@ where
             let spline = point.spline();
             let flags = point.flags();
             let mut values = load_values(point.values(), context);
-            values.push(ValueProvider::Static(r#static::StaticValues::new(vec![time], false)));
+            match values.last_mut() {
+                Some(ValueProvider::Static(s)) => s.values.push(time),
+                _ => values.push(ValueProvider::Static(r#static::StaticValues::new(vec![time], false))),
+            }
             let modifiers = point
                 .modifiers()
                 .iter()

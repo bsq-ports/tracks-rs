@@ -475,6 +475,7 @@ impl PathPropertiesMap {
 
             let definition =
                 BasePointDefinition::load(value, ty, context, named_point_defs)?;
+            result.insert(name.to_string(), PathProperty::new(Some(definition), ty));
         }
 
         Ok(result)
