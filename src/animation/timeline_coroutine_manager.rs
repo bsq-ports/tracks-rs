@@ -410,12 +410,12 @@ impl TimelineCoroutineManager {
 
 #[cfg(test)]
 mod tests {
+    use bs_mapping_data::easing::NoodleEasing;
     use glam::{Vec3, Vec4};
 
     use super::*;
     use crate::animation::coroutine_manager::CoroutineManager;
     use crate::animation::track::{PathPropertyHandle, Track, ValuePropertyHandle};
-    use crate::easings::functions::Functions;
     use crate::modifiers::ModifierValues;
     use crate::point_data::basic_point_data::BasicPointData;
     use crate::point_definition::basic_point_definition::BasicPointDefinition;
@@ -428,14 +428,14 @@ mod tests {
                 0.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
             BasicPointData::new(
                 ModifierValues::Static(to),
                 1.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
         ]))
     }
@@ -447,14 +447,14 @@ mod tests {
                 0.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
             BasicPointData::new(
                 ModifierValues::Static(Vec4::splat(to)),
                 1.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
         ]))
     }
@@ -466,14 +466,14 @@ mod tests {
                 0.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
             BasicPointData::new(
                 ModifierValues::Static(Vec3::splat(to)),
                 1.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
         ]))
     }
@@ -488,7 +488,7 @@ mod tests {
     ) -> EventData {
         EventData {
             raw_duration: duration.into(),
-            easing: Functions::EaseLinear,
+            easing: NoodleEasing::EaseLinear,
             repeat,
             start_song_time: start.into(),
             property,

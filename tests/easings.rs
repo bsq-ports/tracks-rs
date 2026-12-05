@@ -1,6 +1,5 @@
 use std::f32::consts::{FRAC_PI_2, PI};
-
-use tracks_rs::easings::functions::Functions;
+use bs_mapping_data::easing::{EasingFunction, NoodleEasing};
 
 const ALL: [&str; 32] = [
     "easeLinear",
@@ -37,7 +36,7 @@ const ALL: [&str; 32] = [
     "easeInOutBounce",
 ];
 
-fn easing(name: &str) -> Functions {
+fn easing(name: &str) -> NoodleEasing {
     name.parse()
         .unwrap_or_else(|_| panic!("unknown easing {name}"))
 }

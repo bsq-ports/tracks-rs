@@ -119,8 +119,8 @@ pub fn interpolate_paths(
 
 #[cfg(test)]
 mod tests {
+    use bs_mapping_data::easing::NoodleEasing;
     use super::*;
-    use crate::easings::functions::Functions;
     use crate::modifiers::quaternion_modifier::QuaternionValues;
     use crate::point_data::basic_point_data::BasicPointData;
     use crate::point_data::quaternion_point_data::QuaternionPointData;
@@ -144,14 +144,14 @@ mod tests {
                 0.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
             BasicPointData::new(
                 ModifierValues::Static(10.0),
                 1.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
         ]);
 
@@ -161,14 +161,14 @@ mod tests {
                 0.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
             BasicPointData::new(
                 ModifierValues::Static(20.0),
                 1.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
         ]);
 
@@ -198,14 +198,14 @@ mod tests {
                 0.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
             BasicPointData::new(
                 ModifierValues::Static(Vec3::new(3.0, 3.0, 3.0)),
                 1.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
         ]);
 
@@ -215,14 +215,14 @@ mod tests {
                 0.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
             BasicPointData::new(
                 ModifierValues::Static(Vec3::new(6.0, 6.0, 6.0)),
                 1.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
         ]);
 
@@ -247,14 +247,14 @@ mod tests {
                 0.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
             BasicPointData::new(
                 ModifierValues::Static(Vec4::new(4.0, 4.0, 4.0, 4.0)),
                 1.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
         ]);
 
@@ -264,14 +264,14 @@ mod tests {
                 0.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
             BasicPointData::new(
                 ModifierValues::Static(Vec4::new(8.0, 8.0, 8.0, 8.0)),
                 1.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
         ]);
 
@@ -300,14 +300,14 @@ mod tests {
             QuaternionValues::Static(Vec3::ZERO, q1),
             0.0,
             vec![],
-            Functions::EaseLinear,
+            NoodleEasing::EaseLinear,
         )]);
 
         let next_q = QuaternionPointDefinition::new(vec![QuaternionPointData::new(
             QuaternionValues::Static(Vec3::ZERO, q2),
             0.0,
             vec![],
-            Functions::EaseLinear,
+            NoodleEasing::EaseLinear,
         )]);
 
         let prev_bp_q =

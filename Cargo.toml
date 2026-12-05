@@ -52,7 +52,7 @@ criterion = { version = "0.8", features = ["html_reports"] }
 # track_rs_old = { git = "https://github.com/Futuremappermydud/tracks-rs.git", branch = "old-benchmark", package = "tracks_rs", optional = true} # reference to the tracks-rs crate
 
 [dependencies]
-glam = "0.34" # uses SSE2 / NEON on stable for Vec3A, Vec4 and Quat
+glam = "0.34.3" # uses SSE2 / NEON on stable for Vec3A, Vec4 and Quat
 palette = {version = "0.7", features = ["std"], default-features = false } # for color manipulation
 
 cfg-if = "1"
@@ -64,6 +64,7 @@ log = "0.4"
 slotmap = "1"
 smallvec = "1.16"
 serde = { version = "1", optional = true, features = ["derive"] }
+bs-mapping-data = { git = "https://github.com/TotalBS-Dev/BsDataUtils", rev = "edcae67" }
 
 
 [build-dependencies]

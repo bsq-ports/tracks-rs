@@ -86,6 +86,25 @@ name = "bitflags"
 version = "2.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
+dependencies = [
+ "serde_core",
+]
+
+[[package]]
+name = "bs-mapping-data"
+version = "0.1.0"
+source = "git+https://github.com/TotalBS-Dev/BsDataUtils?rev=edcae67#edcae6780ad69deea011b334b486c2cac10ffb9f"
+dependencies = [
+ "ahash",
+ "bitflags 2.13.2",
+ "fast-serde-flatten",
+ "glam",
+ "num-traits",
+ "serde",
+ "serde_json",
+ "smallvec",
+ "thiserror",
+]
 
 [[package]]
 name = "bumpalo"
@@ -430,6 +449,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "fast-serde-flatten"
+version = "0.1.0"
+source = "git+https://github.com/westbot657/fast-serde-flatten?rev=e20595e#e20595eb2de9adf947217736415950e1c7b3ab81"
+dependencies = [
+ "fast-serde-flatten-derive",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "fast-serde-flatten-derive"
+version = "0.1.0"
+source = "git+https://github.com/westbot657/fast-serde-flatten?rev=e20595e#e20595eb2de9adf947217736415950e1c7b3ab81"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.6",
+]
+
+[[package]]
 name = "fastrand"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -653,9 +692,12 @@ dependencies = [
 
 [[package]]
 name = "glam"
-version = "0.34.1"
+version = "0.34.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fc148d4ddd3930c52f9e5ae79b89805c6f07e9ff417e7b083e0348cea60a5aba"
+checksum = "627003914c6057c9c8f0832ee4f870b5a4f599d0cfa83f4072675114860cd0ff"
+dependencies = [
+ "serde_core",
+]
 
 [[package]]
 name = "half"
@@ -1288,6 +1330,7 @@ version = "1.0.151"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c841b55ecdae098c80dcae9cf767f6f8a0c2cdb3416bbef72181df4d0fe73f14"
 dependencies = [
+ "indexmap",
  "itoa",
  "memchr",
  "serde",
@@ -1469,6 +1512,7 @@ name = "tracks_rs"
 version = "0.2.0"
 dependencies = [
  "ahash",
+ "bs-mapping-data",
  "cbindgen",
  "cfg-if",
  "criterion",

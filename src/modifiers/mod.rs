@@ -4,10 +4,10 @@ pub mod operation;
 pub mod base_modifier;
 pub mod quaternion_modifier;
 
+use bs_mapping_data::animation::ModifierOperation;
 use smallvec::SmallVec;
 
 use crate::base_provider_context::BaseProviderContext;
-use crate::modifiers::operation::Operation;
 use crate::providers::ValueProvider;
 
 /// Representation of modifier input values.
@@ -65,7 +65,7 @@ pub trait ModifierLike<T> {
     fn has_base_provider(&self) -> bool;
 
     /// The component-wise operation that composes this modifier (add, mul, ...).
-    fn get_operation(&self) -> Operation;
+    fn get_operation(&self) -> ModifierOperation;
 }
 
 /// Shared helper used while parsing to determine if any modifier depends on a

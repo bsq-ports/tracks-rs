@@ -1,5 +1,6 @@
 use crate::base_provider_context::BaseProviderContext;
 use std::{cell::RefCell, rc::Rc};
+use bs_mapping_data::animation::PointValue;
 
 pub mod base;
 #[cfg(feature = "ffi")]
@@ -12,6 +13,7 @@ pub mod r#static;
 #[cfg(feature = "json")]
 use serde_json::Value as JsonValue;
 use smallvec::SmallVec;
+use crate::providers::r#static::StaticValues;
 
 pub type ValueProviderValues = SmallVec<[f32; 5]>;
 
@@ -116,7 +118,7 @@ pub fn deserialize_values(
 
     for (i, v) in value.iter().enumerate() {
         if let JsonValue::String(s) = v {
-            close(&mut result, value.to_vec(), start, i);
+            close_json(&mut result, value.to_vec(), start, i);
             start = i + 1;
 
             let base = context.get_value_provider(s);
@@ -124,12 +126,12 @@ pub fn deserialize_values(
         }
     }
 
-    close(&mut result, value.to_vec(), start, value.len());
+    close_json(&mut result, value.to_vec(), start, value.len());
     result
 }
 
 #[cfg(feature = "json")]
-fn close(result: &mut Vec<ValueProvider>, raw_values: Vec<&JsonValue>, open: usize, end: usize) {
+fn close_json(result: &mut Vec<ValueProvider>, raw_values: Vec<&JsonValue>, open: usize, end: usize) {
     use r#static::StaticValues;
 
     if end <= open {
@@ -141,4 +143,39 @@ fn close(result: &mut Vec<ValueProvider>, raw_values: Vec<&JsonValue>, open: usi
         .filter_map(|v| v.as_f64().map(|i| i as f32))
         .collect();
     result.push(ValueProvider::Static(StaticValues::new(values, false)));
+}
+
+pub fn load_values(
+    value: &[PointValue],
+    context: &mut BaseProviderContext,
+) -> Vec<ValueProvider> {
+    let mut result = Vec::new();
+    let mut start = 0;
+    for (i, v) in value.iter().enumerate() {
+        if let PointValue::String(s) = v {
+            close(&mut result, value, start, i);
+            start = i + 1;
+            let base = context.get_value_provider(s);
+            result.push(base);
+        }
+    }
+    close(&mut result, value, start, value.len());
+    result
+}
+
+fn close(result: &mut Vec<ValueProvider>, raw_values: &[PointValue], open: usize, end: usize) {
+    use r#static::StaticValues;
+    
+    if end <= open {
+        return;
+    }
+    
+    let values: SmallVec<[f32; 4]> = raw_values[open..end]
+        .iter()
+        .filter_map(|v| match v {
+            PointValue::String(_) => None,
+            PointValue::F32(f) => Some(*f),
+        })
+        .collect();
+    result.push(ValueProvider::Static(StaticValues::new(values, false)))
 }

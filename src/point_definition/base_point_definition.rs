@@ -1,10 +1,10 @@
+use bs_mapping_data::animation::{ModifierOperation, PointFlag, Spline};
+use bs_mapping_data::easing::NoodleEasing;
 use glam::Vec4;
 use smallvec::SmallVec;
 
-use crate::easings::functions::Functions;
 
 use crate::modifiers::base_modifier::BaseModifier;
-use crate::modifiers::operation::Operation;
 
 use crate::point_data::base_point_data::BasePointData;
 use crate::point_definition::basic_point_definition::BasicPointDefinition;
@@ -32,29 +32,8 @@ pub enum BasePointDefinition {
 }
 
 impl PointDefinitionLike<BaseValue> for BasePointDefinition {
-    type PointData = BasePointData;
     type Modifier = BaseModifier;
-
-    fn interpolate(&self, time: f32, context: &BaseProviderContext) -> (BaseValue, bool) {
-        match self {
-            BasePointDefinition::Float(def) => {
-                let (v, done) = def.interpolate(time, context);
-                (BaseValue::Float(v), done)
-            }
-            BasePointDefinition::Vector3(def) => {
-                let (v, done) = def.interpolate(time, context);
-                (BaseValue::Vector3(v), done)
-            }
-            BasePointDefinition::Vector4(def) => {
-                let (v, done) = def.interpolate(time, context);
-                (BaseValue::Vector4(v), done)
-            }
-            BasePointDefinition::Quaternion(def) => {
-                let (v, done) = def.interpolate(time, context);
-                (BaseValue::Quaternion(v), done)
-            }
-        }
-    }
+    type PointData = BasePointData;
 
     fn get_count(&self) -> usize {
         match self {
@@ -88,54 +67,6 @@ impl PointDefinitionLike<BaseValue> for BasePointDefinition {
                 quaternion_point_definition.has_base_provider()
             }
         }
-    }
-
-    fn create_modifier(
-        _values: SmallVec<[ValueProvider; 1]>,
-        _modifiers: Vec<BaseModifier>,
-        _operation: Operation,
-        _context: &BaseProviderContext,
-    ) -> BaseModifier {
-        unimplemented!(
-            "Cannot create Modifier directly from BasePointDefinition; use specific point definition types instead."
-        )
-    }
-
-    fn create_point_data(
-        _values: SmallVec<[ValueProvider; 1]>,
-        _flags: Vec<String>,
-        _modifiers: Vec<BaseModifier>,
-        _easing: Functions,
-        _context: &BaseProviderContext,
-    ) -> BasePointData {
-        unimplemented!(
-            "Cannot create PointData directly from BasePointDefinition; use specific point definition types instead."
-        )
-    }
-
-    fn get_points(&self) -> &[BasePointData] {
-        // BasePointDefinition stores typed point definitions internally, so there is no
-        // zero-copy way to expose a unified &[BasePointData] view here.
-        // This type provides its own interpolate() implementation, so default
-        // PointDefinitionLike::interpolate() should never call this.
-        panic!(
-            "BasePointDefinition::get_points is unsupported; use BasePointDefinition::interpolate/get_count"
-        )
-    }
-
-    fn get_type(&self) -> WrapBaseValueType {
-        match self {
-            BasePointDefinition::Float(_) => WrapBaseValueType::Float,
-            BasePointDefinition::Vector3(_) => WrapBaseValueType::Vec3,
-            BasePointDefinition::Vector4(_) => WrapBaseValueType::Vec4,
-            BasePointDefinition::Quaternion(_) => WrapBaseValueType::Quat,
-        }
-    }
-
-    fn new(_points: Vec<BasePointData>) -> Self {
-        unimplemented!(
-            "Cannot create BasePointDefinition directly; use specific point definition types instead."
-        )
     }
 
     fn interpolate_points(
@@ -184,6 +115,76 @@ impl PointDefinitionLike<BaseValue> for BasePointDefinition {
                 "Mismatched PointDefinition and PointData types during interpolation {:?} {:?} {:?}",
                 self, l, r
             ),
+        }
+    }
+
+    fn create_modifier(
+        _values: SmallVec<[ValueProvider; 1]>,
+        _modifiers: Vec<BaseModifier>,
+        _operation: ModifierOperation,
+        _context: &BaseProviderContext,
+    ) -> BaseModifier {
+        unimplemented!(
+            "Cannot create Modifier directly from BasePointDefinition; use specific point definition types instead."
+        )
+    }
+
+    fn create_point_data(
+        _values: SmallVec<[ValueProvider; 1]>,
+        _modifiers: Vec<BaseModifier>,
+        _flags: &[PointFlag],
+        _easing: NoodleEasing,
+        _spline: Option<&Spline>,
+        _context: &BaseProviderContext,
+    ) -> BasePointData {
+        unimplemented!(
+            "Cannot create PointData directly from BasePointDefinition; use specific point definition types instead."
+        )
+    }
+
+    fn get_points(&self) -> &[BasePointData] {
+        // BasePointDefinition stores typed point definitions internally, so there is no
+        // zero-copy way to expose a unified &[BasePointData] view here.
+        // This type provides its own interpolate() implementation, so default
+        // PointDefinitionLike::interpolate() should never call this.
+        panic!(
+            "BasePointDefinition::get_points is unsupported; use BasePointDefinition::interpolate/get_count"
+        )
+    }
+
+    fn get_type(&self) -> WrapBaseValueType {
+        match self {
+            BasePointDefinition::Float(_) => WrapBaseValueType::Float,
+            BasePointDefinition::Vector3(_) => WrapBaseValueType::Vec3,
+            BasePointDefinition::Vector4(_) => WrapBaseValueType::Vec4,
+            BasePointDefinition::Quaternion(_) => WrapBaseValueType::Quat,
+        }
+    }
+
+    fn new(_points: Vec<BasePointData>) -> Self {
+        unimplemented!(
+            "Cannot create BasePointDefinition directly; use specific point definition types instead."
+        )
+    }
+
+    fn interpolate(&self, time: f32, context: &BaseProviderContext) -> (BaseValue, bool) {
+        match self {
+            BasePointDefinition::Float(def) => {
+                let (v, done) = def.interpolate(time, context);
+                (BaseValue::Float(v), done)
+            }
+            BasePointDefinition::Vector3(def) => {
+                let (v, done) = def.interpolate(time, context);
+                (BaseValue::Vector3(v), done)
+            }
+            BasePointDefinition::Vector4(def) => {
+                let (v, done) = def.interpolate(time, context);
+                (BaseValue::Vector4(v), done)
+            }
+            BasePointDefinition::Quaternion(def) => {
+                let (v, done) = def.interpolate(time, context);
+                (BaseValue::Quaternion(v), done)
+            }
         }
     }
 }
@@ -329,5 +330,54 @@ mod json {
                 }
             })
         }
+    }
+}
+mod mapping_data {
+    use ahash::HashMap;
+    use bs_mapping_data::animation::{ConcretePointDefinition, ConcretePointDefinitionRef, PointDefinition};
+    use crate::base_provider_context::BaseProviderContext;
+    use crate::base_value::WrapBaseValueType;
+    use crate::point_definition::base_point_definition::BasePointDefinition;
+    use crate::point_definition::basic_point_definition::BasicPointDefinition;
+    use crate::point_definition::PointDefinitionLike;
+    use crate::point_definition::quaternion_point_definition::QuaternionPointDefinition;
+    use crate::point_definition::vector3_point_definition::Vector3PointDefinition;
+
+    impl BasePointDefinition {
+        pub fn load(
+            value: &PointDefinition,
+            ty: WrapBaseValueType,
+            context: &mut BaseProviderContext,
+            named_point_defs: &HashMap<String, ConcretePointDefinition>,
+        ) -> Result<Self, String> {
+            let value = match value {
+                PointDefinition::Reference(name) => {
+                    let Some(concrete) = named_point_defs.get(name.as_str()) else {
+                        return Err(format!("named point definition '{name}' not found"));
+                    };
+                    concrete.as_concrete_ref()
+                }
+                _ => value.as_concrete_ref().unwrap() // Reference is the only invalid state for unwrapping
+            };
+            Self::load_as(value, ty, context)
+        }
+
+        pub fn load_as(
+            value: ConcretePointDefinitionRef,
+            ty: WrapBaseValueType,
+            context: &mut BaseProviderContext,
+        ) -> Result<Self, String> {
+
+            Ok(match ty {
+                WrapBaseValueType::Float => BasicPointDefinition::<f32>::load(value, context).into(),
+                WrapBaseValueType::Vec3 => Vector3PointDefinition::load(value, context).into(),
+                WrapBaseValueType::Vec4 => BasicPointDefinition::<glam::Vec4>::load(value, context).into(),
+                WrapBaseValueType::Quat => QuaternionPointDefinition::load(value, context).into(),
+                WrapBaseValueType::Unknown => {
+                    return Err("point definition type cannot be unknown".to_owned())
+                }
+            })
+        }
+
     }
 }

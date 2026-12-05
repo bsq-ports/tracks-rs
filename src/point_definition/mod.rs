@@ -10,21 +10,22 @@ pub type FloatPointDefinition = basic_point_definition::BasicPointDefinition<f32
 pub type Vector4PointDefinition = basic_point_definition::BasicPointDefinition<glam::Vec4>;
 
 use std::str::FromStr;
-
 #[cfg(feature = "json")]
 use serde_json::Value as JsonValue;
 
 #[cfg(feature = "json")]
 use serde_json::json;
+
+use bs_mapping_data::animation::{ConcretePointDefinitionRef, PointValue, ModifierValue, ModifierOperation};
+use bs_mapping_data::animation::{PlainPointDef, PointDef, Spline, PointFlag};
+use bs_mapping_data::easing::{EasingFunction, NoodleEasing};
 use smallvec::SmallVec;
 
 use crate::base_provider_context::BaseProviderContext;
 use crate::base_value::WrapBaseValueType;
 use crate::modifiers::ModifierLike;
 use crate::point_data::PointDataLike;
-use crate::{
-    easings::functions::Functions, modifiers::operation::Operation, providers::ValueProvider,
-};
+use crate::providers::ValueProvider;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub enum GroupType {
@@ -61,14 +62,15 @@ where
     fn create_modifier(
         values: SmallVec<[ValueProvider; 1]>,
         modifiers: Vec<Self::Modifier>,
-        operation: Operation,
+        operation: ModifierOperation,
         context: &BaseProviderContext,
     ) -> Self::Modifier;
     fn create_point_data(
         values: SmallVec<[ValueProvider; 1]>,
-        flags: Vec<String>,
         modifiers: Vec<Self::Modifier>,
-        easing: Functions,
+        flags: &[PointFlag],
+        easing: NoodleEasing,
+        splint: Option<&Spline>,
         context: &BaseProviderContext,
     ) -> Self::PointData;
     // fn get_points_mut(&mut self) -> &mut Vec<PointData>;
@@ -82,7 +84,7 @@ where
     #[cfg(feature = "json")]
     fn deserialize_modifier(list: &JsonValue, context: &mut BaseProviderContext) -> Self::Modifier {
         let mut modifiers: Option<Vec<Self::Modifier>> = None;
-        let mut operation: Option<Operation> = None;
+        let mut operation: Option<ModifierOperation> = None;
         let mut values: Option<Vec<ValueProvider>> = None;
 
         // Group values similar to PointDefinition::group_values
@@ -103,7 +105,7 @@ where
                     );
                 }
                 GroupType::Flag => {
-                    operation = Some(Operation::from_str(group.1[0].as_str().unwrap()).unwrap());
+                    operation = Some(ModifierOperation::from_str(group.1[0].as_str().unwrap()).unwrap());
                 }
             }
         }
@@ -153,9 +155,9 @@ where
                 continue;
             }
 
-            let mut easing = Functions::EaseLinear;
+            let mut easing = NoodleEasing::EaseLinear;
             let mut modifiers: Option<Vec<Self::Modifier>> = None;
-            let mut flags: Option<Vec<String>> = None;
+            let mut flags: Option<Vec<PointFlag>> = None;
             let mut vals: Option<Vec<ValueProvider>> = None;
 
             // Group the values and flags. (Assuming each raw_point has a structure similar to the C++ JSON)
@@ -177,10 +179,10 @@ where
                     }
                     GroupType::Flag => {
                         // Convert the group values (group.1) into a Vec<String>
-                        let flags_vec: Vec<String> = group
+                        let flags_vec: Vec<PointFlag> = group
                             .1
                             .iter()
-                            .filter_map(|v| v.as_str().map(String::from))
+                            .filter_map(|v| v.as_str().map(|s| PointFlag::from_str(s).unwrap()))
                             .collect();
 
                         // Set the flags collected from the group.
@@ -189,10 +191,17 @@ where
                         // Find the first flag starting with "ease" just like in the C# code.
                         if let Some(ref flags_inner) = flags
                             && let Some(easing_string) =
-                                flags_inner.iter().find(|flag| flag.starts_with("ease"))
+                                flags_inner
+                                    .iter()
+                                    .find_map(|flag| if let PointFlag::Unknown(s) = flag
+                                    && s.starts_with("ease"){
+                                        Some(s)
+                                    } else {
+                                        None
+                                    })
                         {
                             easing =
-                                Functions::from_str(easing_string).unwrap_or(Functions::EaseLinear);
+                                NoodleEasing::from_str(easing_string).unwrap_or(NoodleEasing::EaseLinear);
                         }
                     }
                 }
@@ -203,9 +212,115 @@ where
 
             let point_data = Self::create_point_data(
                 vs.into(),
-                flags.unwrap_or_default(),
                 modifiers.unwrap_or_default(),
+                &flags.unwrap_or_default(),
                 easing,
+                None,
+                context,
+            );
+            points.push(point_data);
+        }
+
+        Self::new(points)
+    }
+
+    fn load_modifier(
+        raw: &ModifierValue,
+        context: &mut BaseProviderContext,
+    ) -> Self::Modifier {
+        use crate::prelude::load_values;
+        assert!(!raw.operands.is_empty(), "No values found.");
+        let values = load_values(&raw.operands, context);
+        let modifiers: Vec<_> = raw.modifiers
+            .iter()
+            .map(|m| Self::load_modifier(m, context))
+            .collect();
+
+        Self::create_modifier(
+            values.into(),
+            modifiers,
+            raw.operation,
+            context,
+        )
+    }
+
+    fn load(
+        value: ConcretePointDefinitionRef,
+        context: &mut BaseProviderContext
+    ) -> Self
+    where
+        Self: Sized,
+    {
+        enum Point<'p> {
+            Plain(&'p PlainPointDef),
+            Full(&'p PointDef),
+        }
+        impl<'p> Point<'p> {
+            #[inline]
+            fn values(&self) -> &[PointValue] {
+                match self {
+                    Self::Plain(p) => &p.values,
+                    Self::Full(p) => &p.values,
+                }
+            }
+            #[inline]
+            fn modifiers(&self) -> &[ModifierValue] {
+                match self {
+                    Self::Plain(p) => &p.modifiers,
+                    Self::Full(p) => &p.modifiers,
+                }
+            }
+            #[inline]
+            fn easing(&self) -> NoodleEasing {
+                match self {
+                    Self::Plain(_) => None,
+                    Self::Full(p) => p.easing,
+                }.unwrap_or(NoodleEasing::EaseLinear)
+            }
+            #[inline]
+            fn spline(&self) -> Option<&Spline> {
+                match self {
+                    Self::Plain(_) => None,
+                    Self::Full(p) => p.spline.as_ref(),
+                }
+            }
+            #[inline]
+            fn flags(&self) -> &[PointFlag] {
+                match self {
+                    Self::Plain(_) => &[],
+                    Self::Full(p) => &p.flags,
+                }
+            }
+        }
+
+        let array = match value {
+            ConcretePointDefinitionRef::SinglePoint(point) => {
+                vec![Point::Plain(point)]
+            }
+            ConcretePointDefinitionRef::Points(points) => {
+                points.iter().map(|p| Point::Full(p)).collect()
+            }
+        };
+
+        let mut points: Vec<Self::PointData> = Vec::new();
+        for point in array {
+            if point.values().is_empty() { continue }
+            use crate::prelude::load_values;
+            let easing = point.easing();
+            let spline = point.spline();
+            let flags = point.flags();
+            let values = load_values(point.values(), context);
+            let modifiers = point
+                .modifiers()
+                .iter()
+                .map(|m| Self::load_modifier(m, context))
+                .collect();
+            let point_data = Self::create_point_data(
+                values.into(),
+                modifiers,
+                flags,
+                easing,
+                spline,
                 context,
             );
             points.push(point_data);

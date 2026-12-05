@@ -1,3 +1,4 @@
+use bs_mapping_data::easing::NoodleEasing;
 use criterion::{BatchSize, BenchmarkId, Criterion, criterion_group, criterion_main};
 use glam::{Vec3, Vec4};
 use serde_json::json;
@@ -7,7 +8,6 @@ use tracks_rs::animation::track::{Track, V2_POSITION, ValuePropertyHandle};
 use tracks_rs::animation::tracks_holder::TracksHolder;
 use tracks_rs::base_provider_context::BaseProviderContext;
 use tracks_rs::base_value::BaseValue;
-use tracks_rs::easings::functions::Functions;
 use tracks_rs::test_helpers::{
     parse_quaternion_point_definition, parse_vector3_point_definition,
     parse_vector4_point_definition,
@@ -23,7 +23,7 @@ fn make_event(
 ) -> EventData {
     EventData {
         raw_duration: duration.into(),
-        easing: Functions::EaseLinear,
+        easing: NoodleEasing::EaseLinear,
         repeat: 0,
         start_song_time: start.into(),
         property: EventType::AnimateTrack(ValuePropertyHandle::new(V2_POSITION)),
@@ -49,7 +49,7 @@ fn make_event_vec3(
 ) -> EventData {
     EventData {
         raw_duration: duration.into(),
-        easing: Functions::EaseLinear,
+        easing: NoodleEasing::EaseLinear,
         repeat: 0,
         start_song_time: start.into(),
         property: EventType::AnimateTrack(ValuePropertyHandle::new(property)),
@@ -75,7 +75,7 @@ fn make_event_vec4(
 ) -> EventData {
     EventData {
         raw_duration: duration.into(),
-        easing: Functions::EaseLinear,
+        easing: NoodleEasing::EaseLinear,
         repeat: 0,
         start_song_time: start.into(),
         property: EventType::AnimateTrack(ValuePropertyHandle::new(property)),
@@ -101,7 +101,7 @@ fn make_event_quat(
 ) -> EventData {
     EventData {
         raw_duration: duration.into(),
-        easing: Functions::EaseLinear,
+        easing: NoodleEasing::EaseLinear,
         repeat: 0,
         start_song_time: start.into(),
         property: EventType::AnimateTrack(ValuePropertyHandle::new(property)),
@@ -124,7 +124,7 @@ fn make_event_vec3_base_swizzle_ops_points(
 ) -> EventData {
     EventData {
         raw_duration: duration.into(),
-        easing: Functions::EaseLinear,
+        easing: NoodleEasing::EaseLinear,
         repeat: 0,
         start_song_time: start.into(),
         property: EventType::AnimateTrack(ValuePropertyHandle::new(V2_POSITION)),
@@ -150,7 +150,7 @@ fn make_event_vec4_base_ops_points(
 ) -> EventData {
     EventData {
         raw_duration: duration.into(),
-        easing: Functions::EaseLinear,
+        easing: NoodleEasing::EaseLinear,
         repeat: 0,
         start_song_time: start.into(),
         property: EventType::AnimateTrack(ValuePropertyHandle::new(V2_COLOR)),
