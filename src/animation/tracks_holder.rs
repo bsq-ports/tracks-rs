@@ -18,6 +18,17 @@ impl TracksHolder {
         }
     }
 
+    /// # Safety
+    /// This assumes you've already ensured that the track being added
+    /// doesn't have the same name as a track already contained.
+    #[inline]
+    pub unsafe fn add_track_unchecked(&mut self, track: Track) -> TrackKey {
+        self.tracks.insert(track)
+    }
+
+    /// Note: this is an O(n) operation,
+    /// for faster adding where you know then track name is
+    /// unique, use `add_track_unchecked` instead
     pub fn add_track(&mut self, track: Track) -> TrackKey {
         if self.tracks.iter().any(|t| t.1.name == track.name) {
             // If the track already exists, we can just return it
@@ -25,7 +36,11 @@ impl TracksHolder {
             panic!("Track with name '{}' already exists.", track.name);
         }
 
-        self.tracks.insert(track)
+        // # Safety
+        // previous iter made sure name is not already present.
+        // we do this instead of a second self.tracks.insert in case any other stuff needs to
+        // be added for any reason and someone forgets to update this function.
+        unsafe { self.add_track_unchecked(track) }
     }
 
     pub fn get_track(&self, index: TrackKey) -> Option<&Track> {
@@ -35,6 +50,7 @@ impl TracksHolder {
         self.tracks.get_mut(index)
     }
 
+    /// Note: this is an O(n) operation
     pub fn get_track_key(&mut self, name: &str) -> Option<TrackKey> {
         self.tracks
             .iter_mut()
@@ -42,6 +58,7 @@ impl TracksHolder {
             .map(|t| t.0)
     }
 
+    /// Note: this is an O(n) operation.
     pub fn get_track_by_name(&self, name: &str) -> Option<&Track> {
         self.tracks.iter().find(|t| t.1.name == name).map(|t| t.1)
     }
