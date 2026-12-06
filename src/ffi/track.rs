@@ -4,7 +4,7 @@ use crate::{
     animation::{
         game_object::GameObject,
         property::{PathProperty, ValueProperty},
-        track::{PropertyNames, Track},
+        track::{PathPropertiesMap, PropertyNames, Track},
         tracks_holder::TrackKey,
     },
     base_provider_context::BaseProviderContext,
@@ -27,6 +27,16 @@ pub struct TrackKeyFFI(u64);
 impl TrackKeyFFI {
     pub fn null() -> Self {
         TrackKeyFFI(u64::MAX)
+    }
+
+    /// Whether this key is the null sentinel returned on error.
+    pub fn is_null(self) -> bool {
+        self.0 == u64::MAX
+    }
+
+    /// Raw key value, for language bindings and comparisons.
+    pub fn value(self) -> u64 {
+        self.0
     }
 }
 
@@ -89,6 +99,26 @@ pub struct CPathPropertiesMap {
     pub dissolve_arrow: *mut PathProperty,
     pub cuttable: *mut PathProperty,
     pub color: *mut PathProperty,
+}
+
+impl CPathPropertiesMap {
+    /// Pointers into `map`'s built-in path properties.
+    pub(crate) fn from_map(map: &mut PathPropertiesMap) -> Self {
+        CPathPropertiesMap {
+            position: &mut map.position,
+            offset_position: &mut map.offset_position,
+            rotation: &mut map.rotation,
+            offset_rotation: &mut map.offset_rotation,
+            scale: &mut map.scale,
+            local_rotation: &mut map.local_rotation,
+            local_position: &mut map.local_position,
+            definite_position: &mut map.definite_position,
+            dissolve: &mut map.dissolve,
+            dissolve_arrow: &mut map.dissolve_arrow,
+            cuttable: &mut map.cuttable,
+            color: &mut map.color,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -180,8 +210,11 @@ impl Default for CPathPropertiesMap {
 #[unsafe(no_mangle)]
 #[deprecated(note = "Use track_create_named instead to set the track name at creation time")]
 pub extern "C" fn track_create() -> *mut Track {
-    let track = Track::default();
-    Box::into_raw(Box::new(track))
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("track_create", std::ptr::null_mut(), || {
+        let track = Track::default();
+        Box::into_raw(Box::new(track))
+    })
 }
 
 /// Create a new `Track` and return a raw pointer to it.
@@ -192,14 +225,17 @@ pub extern "C" fn track_create() -> *mut Track {
 /// - This function is FFI-safe but the returned pointer is not thread-safe; use from the same thread unless synchronized.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn track_create_named(name: *const c_char) -> *mut Track {
-    let name = if name.is_null() {
-        ""
-    } else {
-        unsafe { CStr::from_ptr(name) }.to_str().unwrap_or_default()
-    };
-    let mut track = Track::default();
-    track.name = name.to_string();
-    Box::into_raw(Box::new(track))
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("track_create_named", std::ptr::null_mut(), || {
+        let name = if name.is_null() {
+            ""
+        } else {
+            unsafe { CStr::from_ptr(name) }.to_str().unwrap_or_default()
+        };
+        let mut track = Track::default();
+        track.name = name.to_string();
+        Box::into_raw(Box::new(track))
+    })
 }
 
 /// Consumes the track and frees its memory.
@@ -210,11 +246,14 @@ pub unsafe extern "C" fn track_create_named(name: *const c_char) -> *mut Track {
 /// - Passing a null pointer is a no-op.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn track_destroy(track: *mut Track) {
-    if !track.is_null() {
-        unsafe {
-            drop(Box::from_raw(track));
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("track_destroy", (), || {
+        if !track.is_null() {
+            unsafe {
+                drop(Box::from_raw(track));
+            }
         }
-    }
+    })
 }
 /// Reset a track to its default state.
 ///
@@ -223,14 +262,17 @@ pub unsafe extern "C" fn track_destroy(track: *mut Track) {
 /// - This function mutates the pointed-to `Track`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn track_reset(track: *mut Track) {
-    if track.is_null() {
-        return;
-    }
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("track_reset", (), || {
+        if track.is_null() {
+            return;
+        }
 
-    unsafe {
-        let track_ref = &mut *track;
-        track_ref.reset();
-    }
+        unsafe {
+            let track_ref = &mut *track;
+            track_ref.reset();
+        }
+    })
 }
 
 /// Set the name of a track from a C string.
@@ -241,16 +283,19 @@ pub unsafe extern "C" fn track_reset(track: *mut Track) {
 /// - The function copies the string contents; the caller retains ownership of `name`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn track_set_name(track: *mut Track, name: *const c_char) {
-    if track.is_null() || name.is_null() {
-        return;
-    }
-
-    unsafe {
-        let c_str = CStr::from_ptr(name);
-        if let Ok(str_name) = c_str.to_str() {
-            (*track).name = str_name.to_string();
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("track_set_name", (), || {
+        if track.is_null() || name.is_null() {
+            return;
         }
-    }
+
+        unsafe {
+            let c_str = CStr::from_ptr(name);
+            if let Ok(str_name) = c_str.to_str() {
+                (*track).name = str_name.to_string();
+            }
+        }
+    })
 }
 
 /// Return the name of the track as a newly allocated C string.
@@ -260,17 +305,20 @@ pub unsafe extern "C" fn track_set_name(track: *mut Track, name: *const c_char) 
 /// - The function may return null on error or if `track` is null.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn track_get_name(track: *const Track) -> *const c_char {
-    if track.is_null() {
-        return ptr::null();
-    }
-
-    unsafe {
-        let track_ref = &*track;
-        match CString::new(track_ref.name.clone()) {
-            Ok(c_str) => c_str.into_raw(),
-            Err(_) => ptr::null(),
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("track_get_name", std::ptr::null(), || {
+        if track.is_null() {
+            return ptr::null();
         }
-    }
+
+        unsafe {
+            let track_ref = &*track;
+            match CString::new(track_ref.name.clone()) {
+                Ok(c_str) => c_str.into_raw(),
+                Err(_) => ptr::null(),
+            }
+        }
+    })
 }
 
 /// Register a `GameObject` with the track.
@@ -280,13 +328,16 @@ pub unsafe extern "C" fn track_get_name(track: *const Track) -> *const c_char {
 /// - `game_object` is passed by value; ensure it is valid according to the `GameObject` ABI.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn track_register_game_object(track: *mut Track, game_object: GameObject) {
-    if track.is_null() {
-        return;
-    }
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("track_register_game_object", (), || {
+        if track.is_null() {
+            return;
+        }
 
-    unsafe {
-        (*track).register_game_object(game_object);
-    }
+        unsafe {
+            (*track).register_game_object(game_object);
+        }
+    })
 }
 
 /// Unregister a `GameObject` from the track.
@@ -296,13 +347,16 @@ pub unsafe extern "C" fn track_register_game_object(track: *mut Track, game_obje
 /// - `game_object` must be a `GameObject` compatible with the track's internal representation.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn track_unregister_game_object(track: *mut Track, game_object: GameObject) {
-    if track.is_null() {
-        return;
-    }
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("track_unregister_game_object", (), || {
+        if track.is_null() {
+            return;
+        }
 
-    unsafe {
-        (*track).remove_game_object(&game_object);
-    }
+        unsafe {
+            (*track).remove_game_object(&game_object);
+        }
+    })
 }
 
 /// Get a pointer to the track's `GameObject` array and write its length to `size`.
@@ -316,17 +370,20 @@ pub unsafe extern "C" fn track_get_game_objects(
     track: *const Track,
     size: *mut usize,
 ) -> *const GameObject {
-    if track.is_null() {
-        return ptr::null();
-    }
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("track_get_game_objects", std::ptr::null(), || {
+        if track.is_null() || size.is_null() {
+            return ptr::null();
+        }
 
-    unsafe {
-        let track_ref = &*track;
+        unsafe {
+            let track_ref = &*track;
 
-        *size = track_ref.get_game_objects().len();
+            *size = track_ref.get_game_objects().len();
 
-        track_ref.get_game_objects().as_ptr()
-    }
+            track_ref.get_game_objects().as_ptr()
+        }
+    })
 }
 
 /// Register a value property with the given id on the track.
@@ -341,17 +398,20 @@ pub unsafe extern "C" fn track_register_property(
     id: *const c_char,
     property: *mut ValueProperty,
 ) {
-    if track.is_null() || id.is_null() || property.is_null() {
-        return;
-    }
-
-    unsafe {
-        let c_str = CStr::from_ptr(id);
-        if let Ok(str_id) = c_str.to_str() {
-            let property_clone = (*property).clone();
-            (*track).register_property(str_id.to_string(), property_clone);
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("track_register_property", (), || {
+        if track.is_null() || id.is_null() || property.is_null() {
+            return;
         }
-    }
+
+        unsafe {
+            let c_str = CStr::from_ptr(id);
+            if let Ok(str_id) = c_str.to_str() {
+                let property_clone = (*property).clone();
+                (*track).register_property(str_id.to_string(), property_clone);
+            }
+        }
+    })
 }
 
 /// Get a mutable pointer to a registered `ValueProperty` by id.
@@ -365,20 +425,23 @@ pub unsafe extern "C" fn track_get_property(
     track: *mut Track,
     id: *const c_char,
 ) -> *mut ValueProperty {
-    if track.is_null() || id.is_null() {
-        return ptr::null_mut();
-    }
-
-    unsafe {
-        let c_str = CStr::from_ptr(id);
-        let Ok(str_id) = c_str.to_str() else {
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("track_get_property", std::ptr::null_mut(), || {
+        if track.is_null() || id.is_null() {
             return ptr::null_mut();
-        };
-        match (*track).properties.get_mut(str_id) {
-            Some(property) => property,
-            None => ptr::null_mut(),
         }
-    }
+
+        unsafe {
+            let c_str = CStr::from_ptr(id);
+            let Ok(str_id) = c_str.to_str() else {
+                return ptr::null_mut();
+            };
+            match (*track).properties.get_mut(str_id) {
+                Some(property) => property,
+                None => ptr::null_mut(),
+            }
+        }
+    })
 }
 /// Get a mutable pointer to a predefined property by `PropertyNames`.
 ///
@@ -390,16 +453,19 @@ pub unsafe extern "C" fn track_get_property_by_name(
     track: *mut Track,
     id: PropertyNames,
 ) -> *mut ValueProperty {
-    if track.is_null() {
-        return ptr::null_mut();
-    }
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("track_get_property_by_name", std::ptr::null_mut(), || {
+        if track.is_null() {
+            return ptr::null_mut();
+        }
 
-    let track = unsafe { &mut *track };
+        let track = unsafe { &mut *track };
 
-    match track.properties.get_property_by_name_mut(id) {
-        Some(property) => property,
-        None => ptr::null_mut(),
-    }
+        match track.properties.get_property_by_name_mut(id) {
+            Some(property) => property,
+            None => ptr::null_mut(),
+        }
+    })
 }
 /// Get a mutable pointer to a predefined path property by `PropertyNames`.
 ///
@@ -410,16 +476,23 @@ pub unsafe extern "C" fn track_get_path_property_by_name(
     track: *mut Track,
     id: PropertyNames,
 ) -> *mut PathProperty {
-    if track.is_null() {
-        return ptr::null_mut();
-    }
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch(
+        "track_get_path_property_by_name",
+        std::ptr::null_mut(),
+        || {
+            if track.is_null() {
+                return ptr::null_mut();
+            }
 
-    let track = unsafe { &mut *track };
+            let track = unsafe { &mut *track };
 
-    match track.path_properties.get_property_by_name_mut(id) {
-        Some(property) => property,
-        None => ptr::null_mut(),
-    }
+            match track.path_properties.get_property_by_name_mut(id) {
+                Some(property) => property,
+                None => ptr::null_mut(),
+            }
+        },
+    )
 }
 
 // register path property
@@ -435,18 +508,21 @@ pub unsafe extern "C" fn track_register_path_property(
     id: *const c_char,
     property: *const PathProperty,
 ) {
-    if track.is_null() || id.is_null() || property.is_null() {
-        return;
-    }
-
-    unsafe {
-        let c_str = CStr::from_ptr(id);
-        if let Ok(str_id) = c_str.to_str() {
-            let property_clone = (*property).clone();
-
-            (*track).register_path_property(str_id.to_string(), property_clone);
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("track_register_path_property", (), || {
+        if track.is_null() || id.is_null() || property.is_null() {
+            return;
         }
-    }
+
+        unsafe {
+            let c_str = CStr::from_ptr(id);
+            if let Ok(str_id) = c_str.to_str() {
+                let property_clone = (*property).clone();
+
+                (*track).register_path_property(str_id.to_string(), property_clone);
+            }
+        }
+    })
 }
 
 /// Get a mutable pointer to a path property by id.
@@ -459,20 +535,23 @@ pub unsafe extern "C" fn track_get_path_property(
     track: *mut Track,
     id: *const c_char,
 ) -> *mut PathProperty {
-    if track.is_null() || id.is_null() {
-        return ptr::null_mut();
-    }
-
-    unsafe {
-        let c_str = CStr::from_ptr(id);
-        let Ok(str_id) = c_str.to_str() else {
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("track_get_path_property", std::ptr::null_mut(), || {
+        if track.is_null() || id.is_null() {
             return ptr::null_mut();
-        };
-        match (*track).path_properties.get_mut(str_id) {
-            Some(property) => property,
-            None => ptr::null_mut(),
         }
-    }
+
+        unsafe {
+            let c_str = CStr::from_ptr(id);
+            let Ok(str_id) = c_str.to_str() else {
+                return ptr::null_mut();
+            };
+            match (*track).path_properties.get_mut(str_id) {
+                Some(property) => property,
+                None => ptr::null_mut(),
+            }
+        }
+    })
 }
 
 /// Return a `CPropertiesMap` with pointers into the track's registered properties.
@@ -483,29 +562,36 @@ pub unsafe extern "C" fn track_get_path_property(
 /// - Do not retain these pointers across calls that might mutate the track.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn track_get_properties_map(track: *mut Track) -> CPropertiesMap {
-    if track.is_null() {
-        return Default::default();
-    }
-    let track = unsafe { &mut *track };
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch(
+        "track_get_properties_map",
+        unsafe { std::mem::zeroed() },
+        || {
+            if track.is_null() {
+                return Default::default();
+            }
+            let track = unsafe { &mut *track };
 
-    CPropertiesMap {
-        position: &mut track.properties.position as *mut ValueProperty,
-        offset_position: &mut track.properties.offset_position as *mut ValueProperty,
-        rotation: &mut track.properties.rotation as *mut ValueProperty,
-        offset_rotation: &mut track.properties.offset_rotation as *mut ValueProperty,
-        scale: &mut track.properties.scale as *mut ValueProperty,
-        local_rotation: &mut track.properties.local_rotation as *mut ValueProperty,
-        local_position: &mut track.properties.local_position as *mut ValueProperty,
-        dissolve: &mut track.properties.dissolve as *mut ValueProperty,
-        dissolve_arrow: &mut track.properties.dissolve_arrow as *mut ValueProperty,
-        time: &mut track.properties.time as *mut ValueProperty,
-        cuttable: &mut track.properties.cuttable as *mut ValueProperty,
-        color: &mut track.properties.color as *mut ValueProperty,
-        attentuation: &mut track.properties.attentuation as *mut ValueProperty,
-        fog_offset: &mut track.properties.fog_offset as *mut ValueProperty,
-        height_fog_start_y: &mut track.properties.height_fog_start_y as *mut ValueProperty,
-        height_fog_height: &mut track.properties.height_fog_height as *mut ValueProperty,
-    }
+            CPropertiesMap {
+                position: &mut track.properties.position as *mut ValueProperty,
+                offset_position: &mut track.properties.offset_position as *mut ValueProperty,
+                rotation: &mut track.properties.rotation as *mut ValueProperty,
+                offset_rotation: &mut track.properties.offset_rotation as *mut ValueProperty,
+                scale: &mut track.properties.scale as *mut ValueProperty,
+                local_rotation: &mut track.properties.local_rotation as *mut ValueProperty,
+                local_position: &mut track.properties.local_position as *mut ValueProperty,
+                dissolve: &mut track.properties.dissolve as *mut ValueProperty,
+                dissolve_arrow: &mut track.properties.dissolve_arrow as *mut ValueProperty,
+                time: &mut track.properties.time as *mut ValueProperty,
+                cuttable: &mut track.properties.cuttable as *mut ValueProperty,
+                color: &mut track.properties.color as *mut ValueProperty,
+                attentuation: &mut track.properties.attentuation as *mut ValueProperty,
+                fog_offset: &mut track.properties.fog_offset as *mut ValueProperty,
+                height_fog_start_y: &mut track.properties.height_fog_start_y as *mut ValueProperty,
+                height_fog_height: &mut track.properties.height_fog_height as *mut ValueProperty,
+            }
+        },
+    )
 }
 
 /// Return a `CPathPropertiesMap` with pointers into the track's path properties.
@@ -515,25 +601,19 @@ pub unsafe extern "C" fn track_get_properties_map(track: *mut Track) -> CPropert
 /// - Returned pointers are valid only while the track's path properties remain in-place.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn track_get_path_properties_map(track: *mut Track) -> CPathPropertiesMap {
-    if track.is_null() {
-        return Default::default();
-    }
-    let track = unsafe { &mut *track };
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch(
+        "track_get_path_properties_map",
+        unsafe { std::mem::zeroed() },
+        || {
+            if track.is_null() {
+                return Default::default();
+            }
+            let track = unsafe { &mut *track };
 
-    CPathPropertiesMap {
-        position: &mut track.path_properties.position as *mut PathProperty,
-        offset_position: &mut track.path_properties.offset_position as *mut PathProperty,
-        rotation: &mut track.path_properties.rotation as *mut PathProperty,
-        offset_rotation: &mut track.path_properties.offset_rotation as *mut PathProperty,
-        scale: &mut track.path_properties.scale as *mut PathProperty,
-        local_rotation: &mut track.path_properties.local_rotation as *mut PathProperty,
-        local_position: &mut track.path_properties.local_position as *mut PathProperty,
-        definite_position: &mut track.path_properties.definite_position as *mut PathProperty,
-        dissolve: &mut track.path_properties.dissolve as *mut PathProperty,
-        dissolve_arrow: &mut track.path_properties.dissolve_arrow as *mut PathProperty,
-        cuttable: &mut track.path_properties.cuttable as *mut PathProperty,
-        color: &mut track.path_properties.color as *mut PathProperty,
-    }
+            CPathPropertiesMap::from_map(&mut track.path_properties)
+        },
+    )
 }
 
 /// Return a `CPropertiesValues` with the current values of the track's properties.
@@ -542,30 +622,37 @@ pub unsafe extern "C" fn track_get_path_properties_map(track: *mut Track) -> CPa
 /// - The returned struct contains copies of the current property values.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn track_get_properties_values(track: *mut Track) -> CPropertiesValues {
-    if track.is_null() {
-        return CPropertiesValues::default();
-    }
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch(
+        "track_get_properties_values",
+        unsafe { std::mem::zeroed() },
+        || {
+            if track.is_null() {
+                return CPropertiesValues::default();
+            }
 
-    let track = unsafe { &mut *track };
+            let track = unsafe { &mut *track };
 
-    CPropertiesValues {
-        position: track.properties.position.get_value().into(),
-        offset_position: track.properties.offset_position.get_value().into(),
-        rotation: track.properties.rotation.get_value().into(),
-        offset_rotation: track.properties.offset_rotation.get_value().into(),
-        scale: track.properties.scale.get_value().into(),
-        local_rotation: track.properties.local_rotation.get_value().into(),
-        local_position: track.properties.local_position.get_value().into(),
-        dissolve: track.properties.dissolve.get_value().into(),
-        dissolve_arrow: track.properties.dissolve_arrow.get_value().into(),
-        time: track.properties.time.get_value().into(),
-        cuttable: track.properties.cuttable.get_value().into(),
-        color: track.properties.color.get_value().into(),
-        attentuation: track.properties.attentuation.get_value().into(),
-        fog_offset: track.properties.fog_offset.get_value().into(),
-        height_fog_start_y: track.properties.height_fog_start_y.get_value().into(),
-        height_fog_height: track.properties.height_fog_height.get_value().into(),
-    }
+            CPropertiesValues {
+                position: track.properties.position.get_value().into(),
+                offset_position: track.properties.offset_position.get_value().into(),
+                rotation: track.properties.rotation.get_value().into(),
+                offset_rotation: track.properties.offset_rotation.get_value().into(),
+                scale: track.properties.scale.get_value().into(),
+                local_rotation: track.properties.local_rotation.get_value().into(),
+                local_position: track.properties.local_position.get_value().into(),
+                dissolve: track.properties.dissolve.get_value().into(),
+                dissolve_arrow: track.properties.dissolve_arrow.get_value().into(),
+                time: track.properties.time.get_value().into(),
+                cuttable: track.properties.cuttable.get_value().into(),
+                color: track.properties.color.get_value().into(),
+                attentuation: track.properties.attentuation.get_value().into(),
+                fog_offset: track.properties.fog_offset.get_value().into(),
+                height_fog_start_y: track.properties.height_fog_start_y.get_value().into(),
+                height_fog_height: track.properties.height_fog_height.get_value().into(),
+            }
+        },
+    )
 }
 
 /// Return a `CPathPropertiesValues` with the interpolated values of the track's path properties at the given time.
@@ -581,51 +668,58 @@ pub unsafe extern "C" fn track_get_path_properties_values(
     time: f32,
     ctx: *const BaseProviderContext,
 ) -> CPathPropertiesValues {
-    if track.is_null() || ctx.is_null() {
-        return CPathPropertiesValues::default();
-    }
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch(
+        "track_get_path_properties_values",
+        unsafe { std::mem::zeroed() },
+        || {
+            if track.is_null() || ctx.is_null() {
+                return CPathPropertiesValues::default();
+            }
 
-    let ctx = unsafe { &*ctx };
-    let track = unsafe { &mut *track };
+            let ctx = unsafe { &*ctx };
+            let track = unsafe { &mut *track };
 
-    CPathPropertiesValues {
-        position: track.path_properties.position.interpolate(time, ctx).into(),
-        offset_position: track
-            .path_properties
-            .offset_position
-            .interpolate(time, ctx)
-            .into(),
-        rotation: track.path_properties.rotation.interpolate(time, ctx).into(),
-        offset_rotation: track
-            .path_properties
-            .offset_rotation
-            .interpolate(time, ctx)
-            .into(),
-        scale: track.path_properties.scale.interpolate(time, ctx).into(),
-        local_rotation: track
-            .path_properties
-            .local_rotation
-            .interpolate(time, ctx)
-            .into(),
-        local_position: track
-            .path_properties
-            .local_position
-            .interpolate(time, ctx)
-            .into(),
-        definite_position: track
-            .path_properties
-            .definite_position
-            .interpolate(time, ctx)
-            .into(),
-        dissolve: track.path_properties.dissolve.interpolate(time, ctx).into(),
-        dissolve_arrow: track
-            .path_properties
-            .dissolve_arrow
-            .interpolate(time, ctx)
-            .into(),
-        cuttable: track.path_properties.cuttable.interpolate(time, ctx).into(),
-        color: track.path_properties.color.interpolate(time, ctx).into(),
-    }
+            CPathPropertiesValues {
+                position: track.path_properties.position.interpolate(time, ctx).into(),
+                offset_position: track
+                    .path_properties
+                    .offset_position
+                    .interpolate(time, ctx)
+                    .into(),
+                rotation: track.path_properties.rotation.interpolate(time, ctx).into(),
+                offset_rotation: track
+                    .path_properties
+                    .offset_rotation
+                    .interpolate(time, ctx)
+                    .into(),
+                scale: track.path_properties.scale.interpolate(time, ctx).into(),
+                local_rotation: track
+                    .path_properties
+                    .local_rotation
+                    .interpolate(time, ctx)
+                    .into(),
+                local_position: track
+                    .path_properties
+                    .local_position
+                    .interpolate(time, ctx)
+                    .into(),
+                definite_position: track
+                    .path_properties
+                    .definite_position
+                    .interpolate(time, ctx)
+                    .into(),
+                dissolve: track.path_properties.dissolve.interpolate(time, ctx).into(),
+                dissolve_arrow: track
+                    .path_properties
+                    .dissolve_arrow
+                    .interpolate(time, ctx)
+                    .into(),
+                cuttable: track.path_properties.cuttable.interpolate(time, ctx).into(),
+                color: track.path_properties.color.interpolate(time, ctx).into(),
+            }
+        },
+    )
 }
 
 // FFI functions for per-track game object modification callbacks
@@ -644,22 +738,29 @@ pub unsafe extern "C" fn track_register_game_object_callback(
     callback: CGameObjectCallback,
     user_data: *mut std::ffi::c_void,
 ) -> *const fn(GameObject, bool) {
-    if track.is_null() {
-        return ptr::null();
-    }
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch(
+        "track_register_game_object_callback",
+        std::ptr::null(),
+        || {
+            if track.is_null() {
+                return ptr::null();
+            }
 
-    unsafe {
-        let track_ref = &mut *track;
-        // Create a closure that captures the C callback and user data
-        let rust_callback = move |game_object: GameObject, was_added: bool| {
-            callback(game_object, was_added, user_data);
-        };
+            unsafe {
+                let track_ref = &mut *track;
+                // Create a closure that captures the C callback and user data
+                let rust_callback = move |game_object: GameObject, was_added: bool| {
+                    callback(game_object, was_added, user_data);
+                };
 
-        let rc = Rc::new(rust_callback);
+                let rc = Rc::new(rust_callback);
 
-        track_ref.register_game_object_callback(rc.clone());
-        Rc::into_raw(rc) as *const fn(GameObject, bool)
-    }
+                track_ref.register_game_object_callback(rc.clone());
+                Rc::into_raw(rc) as *const fn(GameObject, bool)
+            }
+        },
+    )
 }
 
 /// Remove a previously registered game object callback.
@@ -673,17 +774,180 @@ pub unsafe extern "C" fn track_remove_game_object_callback(
     track: *mut Track,
     callback: *const fn(GameObject, bool),
 ) {
-    if track.is_null() {
-        return;
-    }
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("track_remove_game_object_callback", (), || {
+        if track.is_null() {
+            return;
+        }
 
-    unsafe {
-        let track_ref = &mut *track;
-        // Create a closure that matches the one we want to remove
-        let rc: Rc<fn(GameObject, bool)> = Rc::from_raw(callback);
+        unsafe {
+            let track_ref = &mut *track;
+            // Create a closure that matches the one we want to remove
+            let rc: Rc<fn(GameObject, bool)> = Rc::from_raw(callback);
 
-        track_ref.remove_game_object_callback(rc);
-    }
+            track_ref.remove_game_object_callback(rc);
+        }
+    })
+}
+
+/// Parse a map of path properties (e.g. an object's `animation` field,
+/// `{"offsetPosition": [[...]], "dissolve": "NamedDef", ...}`) from a NUL-terminated UTF-8
+/// JSON document. `null` values and empty arrays are skipped.
+///
+/// Built-in properties get their value type from the defaults. Any other (custom) property
+/// must be listed in `custom_names` / `custom_types` (parallel arrays of `custom_len` entries);
+/// an unlisted custom property is an error.
+///
+/// `named_point_defs_json` is the beatmap's `pointDefinitions` object
+/// (`{ "name": [[...], ...] }`); it resolves properties written as a name. May be null.
+///
+/// Returns an owned map to free with `path_properties_map_free`, or null on error with the
+/// last error set (see `tracks_rs_take_last_error`).
+///
+/// # Safety
+/// - `json` must be a valid NUL-terminated C string.
+/// - `custom_names` must point to `custom_len` valid NUL-terminated C strings and
+///   `custom_types` to `custom_len` values; both may be null when `custom_len == 0`.
+/// - `named_point_defs_json` must be null or a valid NUL-terminated C string.
+/// - `context` must be a valid pointer to a `BaseProviderContext`.
+#[cfg(feature = "json")]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn path_properties_map_from_json(
+    json: *const c_char,
+    custom_names: *const *const c_char,
+    custom_types: *const crate::base_value::WrapBaseValueType,
+    custom_len: usize,
+    context: *mut BaseProviderContext,
+    named_point_defs_json: *const c_char,
+) -> *mut PathPropertiesMap {
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("path_properties_map_from_json", ptr::null_mut(), || {
+        let parsed = (|| {
+            if json.is_null() || context.is_null() {
+                return Err("json and context must not be null".to_owned());
+            }
+            if custom_len > 0 && (custom_names.is_null() || custom_types.is_null()) {
+                return Err("custom_names and custom_types must not be null".to_owned());
+            }
+
+            let mut type_of = ahash::HashMap::default();
+            if custom_len > 0 {
+                let names = unsafe { std::slice::from_raw_parts(custom_names, custom_len) };
+                let types = unsafe { std::slice::from_raw_parts(custom_types, custom_len) };
+                for (&name, &ty) in names.iter().zip(types) {
+                    if name.is_null() {
+                        return Err("custom property name must not be null".to_owned());
+                    }
+                    let name = unsafe { CStr::from_ptr(name) }
+                        .to_str()
+                        .map_err(|error| format!("custom property name is not UTF-8: {error}"))?;
+                    type_of.insert(name.to_owned(), ty);
+                }
+            }
+
+            let json = unsafe { crate::ffi::json::str_arg(json, "json") }?;
+            let named = unsafe { crate::ffi::json::named_point_defs(named_point_defs_json) }?;
+            PathPropertiesMap::from_json_str(json, &type_of, unsafe { &mut *context }, &named)
+                .map_err(|error| error.to_string())
+        })();
+
+        match parsed {
+            Ok(map) => Box::into_raw(Box::new(map)),
+            Err(message) => {
+                crate::ffi::guard::set_last_error(format!(
+                    "path_properties_map_from_json: {message}"
+                ));
+                ptr::null_mut()
+            }
+        }
+    })
+}
+
+/// Free a map returned by `path_properties_map_from_json`. Null is a no-op.
+///
+/// # Safety
+/// - `map` must be null or a pointer returned by `path_properties_map_from_json` and not already freed.
+/// - Property pointers obtained from it must not be used afterwards.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn path_properties_map_free(map: *mut PathPropertiesMap) {
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("path_properties_map_free", (), || {
+        if !map.is_null() {
+            drop(unsafe { Box::from_raw(map) });
+        }
+    })
+}
+
+/// Return a `CPathPropertiesMap` with pointers into `map`'s built-in path properties.
+///
+/// # Safety
+/// - `map` must be a valid pointer to a `PathPropertiesMap`.
+/// - Returned pointers are valid only until `map` is freed.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn path_properties_map_get_builtins(
+    map: *mut PathPropertiesMap,
+) -> CPathPropertiesMap {
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch(
+        "path_properties_map_get_builtins",
+        Default::default(),
+        || {
+            if map.is_null() {
+                return Default::default();
+            }
+            CPathPropertiesMap::from_map(unsafe { &mut *map })
+        },
+    )
+}
+
+/// Get a mutable pointer to a built-in path property of `map` by `PropertyNames`.
+/// Returns null if `id` is not a path property.
+///
+/// # Safety
+/// - `map` must be a valid pointer to a `PathPropertiesMap`.
+/// - The returned pointer is valid only until `map` is freed.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn path_properties_map_get_by_name(
+    map: *mut PathPropertiesMap,
+    id: PropertyNames,
+) -> *mut PathProperty {
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("path_properties_map_get_by_name", ptr::null_mut(), || {
+        if map.is_null() {
+            return ptr::null_mut();
+        }
+        match unsafe { (*map).get_property_by_name_mut(id) } {
+            Some(property) => property,
+            None => ptr::null_mut(),
+        }
+    })
+}
+
+/// Get a mutable pointer to a path property of `map` by id (built-in or custom).
+/// Returns null if `map` has no such property.
+///
+/// # Safety
+/// - `map` must be a valid pointer to a `PathPropertiesMap`.
+/// - `id` must be a valid NUL-terminated C string.
+/// - The returned pointer is valid only until `map` is freed.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn path_properties_map_get(
+    map: *mut PathPropertiesMap,
+    id: *const c_char,
+) -> *mut PathProperty {
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("path_properties_map_get", ptr::null_mut(), || {
+        if map.is_null() || id.is_null() {
+            return ptr::null_mut();
+        }
+        let Ok(id) = unsafe { CStr::from_ptr(id) }.to_str() else {
+            return ptr::null_mut();
+        };
+        match unsafe { (*map).get_mut(id) } {
+            Some(property) => property,
+            None => ptr::null_mut(),
+        }
+    })
 }
 
 #[cfg(test)]

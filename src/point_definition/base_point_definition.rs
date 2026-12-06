@@ -305,6 +305,17 @@ mod json {
             }
         }
 
+        /// Parse an inline array of points from JSON text as the given value type.
+        pub fn from_json_str(
+            text: &str,
+            ty: WrapBaseValueType,
+            context: &mut BaseProviderContext,
+        ) -> Result<Self, String> {
+            let value: JsonValue =
+                serde_json::from_str(text).map_err(|error| format!("invalid JSON: {error}"))?;
+            Self::parse_as(value, ty, context)
+        }
+
         /// Parse an inline array of points as the given value type.
         pub fn parse_as(
             value: JsonValue,

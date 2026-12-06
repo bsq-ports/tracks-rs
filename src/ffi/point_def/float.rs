@@ -1,6 +1,8 @@
+use std::ffi::c_char;
+
 use crate::{
     base_provider_context::BaseProviderContext,
-    ffi::json::{self, FFIJsonValue},
+    ffi::json,
     point_definition::{FloatPointDefinition, PointDefinitionLike},
 };
 
@@ -10,23 +12,38 @@ pub struct FloatInterpolationResult {
     pub is_last: bool,
 }
 
-/// FLOAT POINT DEFINITION
+/// Parse a float point definition from a NUL-terminated UTF-8 JSON document.
 ///
 /// # Safety
-/// - `json` may be null; if non-null it must point to a valid `FFIJsonValue`.
+/// - `json` must be a valid, NUL-terminated UTF-8 C string.
 /// - `context` must be a valid pointer to a `BaseProviderContext`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn tracks_make_float_point_definition(
-    json: *const FFIJsonValue,
+pub unsafe extern "C" fn tracks_make_float_point_definition_from_json(
+    json: *const c_char,
     context: *mut BaseProviderContext,
 ) -> *const FloatPointDefinition {
-    let value = unsafe { json::convert_json_value_to_serde(json) };
-    let point_definition = Box::new(FloatPointDefinition::parse(value, unsafe { &mut *context }));
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch(
+        "tracks_make_float_point_definition_from_json",
+        std::ptr::null(),
+        || {
+            if context.is_null() {
+                return std::ptr::null();
+            }
 
-    (Box::leak(point_definition)) as _
+            let parsed = unsafe { json::str_arg(json, "json") }.and_then(|text| {
+                FloatPointDefinition::parse_json_str(text, unsafe { &mut *context })
+            });
+            match parsed {
+                Ok(point_definition) => Box::into_raw(Box::new(point_definition)) as _,
+                Err(message) => {
+                    crate::ffi::guard::set_last_error(message);
+                    std::ptr::null()
+                }
+            }
+        },
+    )
 }
-
-/// Interpolate a float point definition at `time`.
 ///
 /// # Safety
 /// - `point_definition` must be a valid pointer to a `FloatPointDefinition`.
@@ -37,9 +54,19 @@ pub unsafe extern "C" fn tracks_interpolate_float(
     time: f32,
     context: *mut BaseProviderContext,
 ) -> FloatInterpolationResult {
-    let point_definition = unsafe { &*point_definition };
-    let (value, is_last) = point_definition.interpolate(time, unsafe { &*context });
-    FloatInterpolationResult { value, is_last }
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch(
+        "tracks_interpolate_float",
+        unsafe { std::mem::zeroed() },
+        || {
+            if point_definition.is_null() || context.is_null() {
+                return unsafe { std::mem::zeroed() };
+            }
+            let point_definition = unsafe { &*point_definition };
+            let (value, is_last) = point_definition.interpolate(time, unsafe { &*context });
+            FloatInterpolationResult { value, is_last }
+        },
+    )
 }
 
 /// # Safety
@@ -48,8 +75,14 @@ pub unsafe extern "C" fn tracks_interpolate_float(
 pub unsafe extern "C" fn tracks_float_count(
     point_definition: *const FloatPointDefinition,
 ) -> usize {
-    let point_definition = unsafe { &*point_definition };
-    point_definition.get_count()
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("tracks_float_count", 0usize, || {
+        if point_definition.is_null() {
+            return 0usize;
+        }
+        let point_definition = unsafe { &*point_definition };
+        point_definition.get_count()
+    })
 }
 
 /// # Safety
@@ -58,8 +91,14 @@ pub unsafe extern "C" fn tracks_float_count(
 pub unsafe extern "C" fn tracks_float_has_base_provider(
     point_definition: *const FloatPointDefinition,
 ) -> bool {
-    let point_definition = unsafe { &*point_definition };
-    point_definition.has_base_provider()
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("tracks_float_has_base_provider", false, || {
+        if point_definition.is_null() {
+            return false;
+        }
+        let point_definition = unsafe { &*point_definition };
+        point_definition.has_base_provider()
+    })
 }
 
 /// Interpolates a float point definition at each of `len` times, writing the values to `out`.
@@ -77,5 +116,29 @@ pub unsafe extern "C" fn tracks_interpolate_float_batch(
     len: usize,
     context: *const BaseProviderContext,
 ) {
-    unsafe { super::interpolate_batch(point_definition, times, out, len, context) }
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("tracks_interpolate_float_batch", (), || unsafe {
+        super::interpolate_batch(point_definition, times, out, len, context)
+    })
+}
+
+/// Frees a point definition returned by the matching constructor.
+///
+/// # Safety
+/// - `point_definition` must be null or a pointer returned by the matching
+///   `tracks_make_*_point_definition` function and not already freed.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tracks_free_float_point_definition(
+    point_definition: *mut FloatPointDefinition,
+) {
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("tracks_free_float_point_definition", (), || {
+        if point_definition.is_null() {
+            return;
+        }
+
+        unsafe {
+            drop(Box::from_raw(point_definition));
+        }
+    })
 }

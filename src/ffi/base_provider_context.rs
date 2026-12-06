@@ -16,7 +16,10 @@ pub enum PointDefinitionType {
 /// Create a new `BaseProviderContext` and return a raw pointer to it.
 #[unsafe(no_mangle)]
 pub extern "C" fn base_provider_context_create() -> *mut BaseProviderContext {
-    Box::into_raw(Box::new(BaseProviderContext::new()))
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("base_provider_context_create", std::ptr::null_mut(), || {
+        Box::into_raw(Box::new(BaseProviderContext::new()))
+    })
 }
 
 /// Destroy a `BaseProviderContext` previously returned by `base_provider_context_create`.
@@ -26,13 +29,16 @@ pub extern "C" fn base_provider_context_create() -> *mut BaseProviderContext {
 /// - `ctx` must not be used after this call.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn base_provider_context_destroy(ctx: *mut BaseProviderContext) {
-    if ctx.is_null() {
-        return;
-    }
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("base_provider_context_destroy", (), || {
+        if ctx.is_null() {
+            return;
+        }
 
-    unsafe {
-        drop(Box::from_raw(ctx));
-    }
+        unsafe {
+            drop(Box::from_raw(ctx));
+        }
+    })
 }
 
 /// Create a `BaseFFIProviderValues` wrapper from a C function pointer and user value.
@@ -45,11 +51,18 @@ pub unsafe extern "C" fn tracks_make_base_ffi_provider(
     func: *const BaseFFIProvider,
     user_value: *mut c_void,
 ) -> *mut BaseFFIProviderValues {
-    assert!(!func.is_null());
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch(
+        "tracks_make_base_ffi_provider",
+        std::ptr::null_mut(),
+        || {
+            assert!(!func.is_null());
 
-    let context = Box::new(BaseFFIProviderValues::new(func, user_value));
+            let context = Box::new(BaseFFIProviderValues::new(func, user_value));
 
-    Box::into_raw(context)
+            Box::into_raw(context)
+        },
+    )
 }
 
 /// Set a base provider value by name. `value` is a `WrapBaseValue` (C layout) converted into `BaseValue`.
@@ -63,16 +76,19 @@ pub unsafe extern "C" fn base_provider_context_set_value(
     base: *const std::os::raw::c_char,
     value: WrapBaseValue,
 ) {
-    if ctx.is_null() || base.is_null() {
-        return;
-    }
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("base_provider_context_set_value", (), || {
+        if ctx.is_null() || base.is_null() {
+            return;
+        }
 
-    let ctx_ref = unsafe { &mut *ctx };
-    let cstr = unsafe { CStr::from_ptr(base) };
-    if let Ok(name) = cstr.to_str() {
-        let bv: BaseValue = value.into();
-        ctx_ref.set_values(name, bv);
-    }
+        let ctx_ref = unsafe { &mut *ctx };
+        let cstr = unsafe { CStr::from_ptr(base) };
+        if let Ok(name) = cstr.to_str() {
+            let bv: BaseValue = value.into();
+            ctx_ref.set_values(name, bv);
+        }
+    })
 }
 
 /// Get a base provider value by name as a `WrapBaseValue`.
@@ -86,20 +102,27 @@ pub unsafe extern "C" fn base_provider_context_get_value(
     ctx: *const BaseProviderContext,
     base: *const std::os::raw::c_char,
 ) -> WrapBaseValue {
-    if ctx.is_null() || base.is_null() {
-        return unsafe { std::mem::zeroed() };
-    }
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch(
+        "base_provider_context_get_value",
+        unsafe { std::mem::zeroed() },
+        || {
+            if ctx.is_null() || base.is_null() {
+                return unsafe { std::mem::zeroed() };
+            }
 
-    let ctx_ref = unsafe { &*ctx };
-    let cstr = unsafe { CStr::from_ptr(base) };
-    if let Ok(name) = cstr.to_str() {
-        let bvref = ctx_ref.get_values(name);
-        let bv = bvref;
+            let ctx_ref = unsafe { &*ctx };
+            let cstr = unsafe { CStr::from_ptr(base) };
+            if let Ok(name) = cstr.to_str() {
+                let bvref = ctx_ref.get_values(name);
+                let bv = bvref;
 
-        bv.into()
-    } else {
-        unsafe { std::mem::zeroed() }
-    }
+                bv.into()
+            } else {
+                unsafe { std::mem::zeroed() }
+            }
+        },
+    )
 }
 
 /// Get base provider values as a pointer+length pair. The returned `WrappedValues` borrows data from `ctx`.
@@ -113,28 +136,35 @@ pub unsafe extern "C" fn base_provider_context_get_values_array(
     ctx: *const BaseProviderContext,
     base: *const std::os::raw::c_char,
 ) -> WrappedValues {
-    if ctx.is_null() || base.is_null() {
-        return WrappedValues {
-            values: ptr::null(),
-            length: 0,
-        };
-    }
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch(
+        "base_provider_context_get_values_array",
+        unsafe { std::mem::zeroed() },
+        || {
+            if ctx.is_null() || base.is_null() {
+                return WrappedValues {
+                    values: ptr::null(),
+                    length: 0,
+                };
+            }
 
-    let ctx_ref = unsafe { &*ctx };
-    let cstr = unsafe { CStr::from_ptr(base) };
-    if let Ok(name) = cstr.to_str() {
-        let bvref = ctx_ref.get_values(name);
-        let slice = bvref.as_slice_raw();
-        WrappedValues {
-            values: slice.as_ptr(),
-            length: slice.len(),
-        }
-    } else {
-        WrappedValues {
-            values: ptr::null(),
-            length: 0,
-        }
-    }
+            let ctx_ref = unsafe { &*ctx };
+            let cstr = unsafe { CStr::from_ptr(base) };
+            if let Ok(name) = cstr.to_str() {
+                let bvref = ctx_ref.get_values(name);
+                let slice = bvref.as_slice_raw();
+                WrappedValues {
+                    values: slice.as_ptr(),
+                    length: slice.len(),
+                }
+            } else {
+                WrappedValues {
+                    values: ptr::null(),
+                    length: 0,
+                }
+            }
+        },
+    )
 }
 
 /// Get the type of the base provider value for `base` (Vec3/Quat/Vec4/Float)
@@ -147,22 +177,29 @@ pub unsafe extern "C" fn base_provider_context_get_type(
     ctx: *const BaseProviderContext,
     base: *const std::os::raw::c_char,
 ) -> WrapBaseValueType {
-    if ctx.is_null() || base.is_null() {
-        return WrapBaseValueType::Unknown;
-    }
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch(
+        "base_provider_context_get_type",
+        WrapBaseValueType::Unknown,
+        || {
+            if ctx.is_null() || base.is_null() {
+                return WrapBaseValueType::Unknown;
+            }
 
-    let ctx_ref = unsafe { &*ctx };
-    let cstr = unsafe { CStr::from_ptr(base) };
-    if let Ok(name) = cstr.to_str() {
-        match ctx_ref.get_values(name) {
-            BaseValue::Float(_) => WrapBaseValueType::Float,
-            BaseValue::Vector3(_) => WrapBaseValueType::Vec3,
-            BaseValue::Vector4(_) => WrapBaseValueType::Vec4,
-            BaseValue::Quaternion(_) => WrapBaseValueType::Quat,
-        }
-    } else {
-        WrapBaseValueType::Unknown
-    }
+            let ctx_ref = unsafe { &*ctx };
+            let cstr = unsafe { CStr::from_ptr(base) };
+            if let Ok(name) = cstr.to_str() {
+                match ctx_ref.get_values(name) {
+                    BaseValue::Float(_) => WrapBaseValueType::Float,
+                    BaseValue::Vector3(_) => WrapBaseValueType::Vec3,
+                    BaseValue::Vector4(_) => WrapBaseValueType::Vec4,
+                    BaseValue::Quaternion(_) => WrapBaseValueType::Quat,
+                }
+            } else {
+                WrapBaseValueType::Unknown
+            }
+        },
+    )
 }
 
 /// Call `update_providers` on the `BaseProviderContext` with a delta time.
@@ -172,10 +209,13 @@ pub unsafe extern "C" fn base_provider_context_get_type(
 /// - No other reference to `ctx` may be in use during the call.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn base_provider_context_update(ctx: *mut BaseProviderContext, delta: f32) {
-    if ctx.is_null() {
-        return;
-    }
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("base_provider_context_update", (), || {
+        if ctx.is_null() {
+            return;
+        }
 
-    let ctx_ref = unsafe { &*ctx };
-    ctx_ref.update_providers(delta);
+        let ctx_ref = unsafe { &*ctx };
+        ctx_ref.update_providers(delta);
+    })
 }

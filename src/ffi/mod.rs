@@ -2,6 +2,7 @@ pub mod base_provider_context;
 pub mod coroutine_manager;
 pub mod easings;
 pub mod event_data;
+pub mod guard;
 pub mod json;
 pub mod point_def;
 pub mod property;

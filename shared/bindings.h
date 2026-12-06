@@ -120,16 +120,6 @@ typedef enum CEventPropertyIdType {
   PropertyName = 1,
 } CEventPropertyIdType;
 
-/**
- * JSON FFI
- */
-typedef enum JsonValueType {
-  Number,
-  Null,
-  String,
-  Array,
-} JsonValueType;
-
 typedef struct BaseFFIProviderValues BaseFFIProviderValues;
 
 /**
@@ -200,6 +190,12 @@ typedef struct BasicPointDefinition_f32 BasicPointDefinition_f32;
 typedef struct CoroutineManager CoroutineManager;
 
 typedef struct EventData EventData;
+
+/**
+ * A PathPropertiesMap holds a collection of PathProperties associated with a Track.
+ * Fast access to common path properties is provided via dedicated fields.
+ */
+typedef struct PathPropertiesMap PathPropertiesMap;
 
 /**
  * A structure to manage interpolation between two point definitions over time.
@@ -321,21 +317,19 @@ typedef struct CEventData {
   const struct BasePointDefinition *point_data_ptr;
 } CEventData;
 
-typedef struct JsonArray {
-  const struct FFIJsonValue *elements;
-  uintptr_t length;
-} JsonArray;
-
-typedef union JsonValueData {
-  double number_value;
-  const char *string_value;
-  const struct JsonArray *array;
-} JsonValueData;
-
-typedef struct FFIJsonValue {
-  enum JsonValueType value_type;
-  union JsonValueData data;
-} FFIJsonValue;
+/**
+ * Events parsed by `event_data_from_json`.
+ *
+ * Each event is owned separately: free it with `event_data_dispose`.
+ * Free the array itself with `event_data_list_free`.
+ */
+typedef struct CEventDataList {
+  /**
+   * `len` owned event pointers, each usable with `timeline_add_event`.
+   */
+  struct EventData *const *events;
+  uintptr_t len;
+} CEventDataList;
 
 typedef struct BasicPointDefinition_f32 FloatPointDefinition;
 
@@ -665,59 +659,104 @@ struct EventData *event_data_to_rust(const struct CEventData *c_event_data);
 void event_data_dispose(struct EventData *event_data);
 
 /**
- * Create a JSON number value.
+ * Parse one V3 Heck event (`{"b": .., "t": "AnimateTrack" | "AssignPathAnimation", "d": {..}}`)
+ * from a NUL-terminated UTF-8 JSON document, without building `CEventData` on the caller side.
+ *
+ * The event may target several tracks and animate several properties, so one `EventData`
+ * is produced per (track, property) pair. Every referenced track must already be in `holder`,
+ * and every animated property must be registered on it (built-in properties always are).
+ *
+ * `named_point_defs_json` is the beatmap's `pointDefinitions` object
+ * (`{ "name": [[...], ...] }`); it resolves properties written as a name. May be null.
+ *
+ * On error returns an empty list (`events == NULL`, `len == 0`) and sets the last error
+ * (see `tracks_rs_take_last_error`).
  *
  * # Safety
- * - This function is FFI-safe and returns an owned `FFIJsonValue` by value.
+ * - `event_json` must be a valid NUL-terminated C string.
+ * - `named_point_defs_json` must be null or a valid NUL-terminated C string.
+ * - `holder` and `context` must be valid pointers.
  */
-struct FFIJsonValue tracks_create_json_number(double value);
+struct CEventDataList event_data_from_json(const char *event_json,
+                                           float bpm,
+                                           struct TracksHolder *holder,
+                                           struct BaseProviderContext *context,
+                                           const char *named_point_defs_json);
 
 /**
- * Create a JSON string value referencing a C string pointer.
+ * Free the array of a list returned by `event_data_from_json`.
+ * The events in it are not freed: dispose each with `event_data_dispose`.
  *
  * # Safety
- * - `value` must be a valid null-terminated C string pointer for the duration of use on the consumer side.
- * - The returned `FFIJsonValue` stores the pointer as-is; ownership of the string remains with the caller.
+ * - `list` must have been returned by `event_data_from_json` and not already freed.
  */
-struct FFIJsonValue tracks_create_json_string(const char *value);
+void event_data_list_free(struct CEventDataList list);
 
 /**
- * Create a JSON array value by allocating a `JsonArray` that wraps the elements pointer.
+ * Take the last error message for the current thread.
+ *
+ * Returns a newly allocated, NUL-terminated string owned by the caller, or a
+ * null pointer when no error is pending. Free the result with
+ * [`tracks_rs_free_string`].
  *
  * # Safety
- * - `elements` must point to an array of `FFIJsonValue` of length `length` and remain valid until the caller frees the `FFIJsonValue`.
- * - The caller is responsible for calling `tracks_free_json_value` to free the leaked `JsonArray`.
+ * - This function is FFI-safe and does not unwind.
  */
-struct FFIJsonValue tracks_create_json_array(const struct FFIJsonValue *elements,
-                                             uintptr_t length);
+char *tracks_rs_take_last_error(void);
 
 /**
- * Free an `FFIJsonValue` previously produced that may contain heap allocations.
+ * Borrow the last error message for the current thread without clearing it.
+ *
+ * The returned pointer is owned by the library and remains valid until the
+ * error slot is mutated or the thread exits. Prefer
+ * [`tracks_rs_take_last_error`] when the caller needs to keep the string.
  *
  * # Safety
- * - `json_value` must point to an `FFIJsonValue` produced by the corresponding create functions and not already freed.
- * - This implementation only frees the top-level `JsonArray` if present; nested structures are not recursively freed.
+ * - This function is FFI-safe and does not unwind.
  */
-void tracks_free_json_value(struct FFIJsonValue *json_value);
+const char *tracks_rs_last_error_message(void);
 
 /**
- * BASE POINT DEFINITION
+ * Clear the last error message for the current thread.
  *
  * # Safety
- * - `json` must be a valid pointer to an `FFIJsonValue` or null if not used by the specific constructor.
- * - `context` must be a valid, non-null pointer to a live `BaseProviderContext` for the duration of this call.
- * - The returned pointer is owned by the caller and must be freed by calling `base_point_definition_free`.
- * - This function may panic on invalid input; unwinding across the FFI boundary is undefined behaviour.
+ * - This function is FFI-safe and does not unwind.
  */
-struct BasePointDefinition *tracks_make_base_point_definition(const struct FFIJsonValue *json,
-                                                              WrapBaseValueType ty,
-                                                              struct BaseProviderContext *context);
+void tracks_rs_clear_last_error(void);
+
+/**
+ * Free a string previously returned by [`tracks_rs_take_last_error`].
+ *
+ * # Safety
+ * - `value` must be null or a pointer returned by [`tracks_rs_take_last_error`]
+ *   that has not already been freed.
+ */
+void tracks_rs_free_string(char *value);
+
+/**
+ * Version of the native library, as a static NUL-terminated string.
+ *
+ * # Safety
+ * - The returned pointer is static and must not be freed.
+ */
+const char *tracks_rs_version(void);
+
+/**
+ * Parse a base point definition from a NUL-terminated UTF-8 JSON document.
+ *
+ * # Safety
+ * - `json` must be a valid, NUL-terminated UTF-8 C string.
+ * - `context` must be a valid pointer to a `BaseProviderContext`.
+ */
+struct BasePointDefinition *tracks_make_base_point_definition_from_json(const char *json,
+                                                                        WrapBaseValueType ty,
+                                                                        struct BaseProviderContext *context);
 
 /**
  * BASE POINT DEFINITION FREE
  *
  * # Safety
- * - `point_definition` must be a pointer previously returned by `tracks_make_base_point_definition`.
+ * - `point_definition` must be a pointer previously returned by `tracks_make_base_point_definition_from_json`.
  * - After calling this function the pointer is invalid and must not be used again.
  * - Passing a null pointer is allowed and is a no-op.
  */
@@ -762,17 +801,16 @@ bool tracks_base_point_definition_has_base_provider(const struct BasePointDefini
 WrapBaseValueType tracks_base_point_definition_get_type(const struct BasePointDefinition *point_definition);
 
 /**
- * FLOAT POINT DEFINITION
+ * Parse a float point definition from a NUL-terminated UTF-8 JSON document.
  *
  * # Safety
- * - `json` may be null; if non-null it must point to a valid `FFIJsonValue`.
+ * - `json` must be a valid, NUL-terminated UTF-8 C string.
  * - `context` must be a valid pointer to a `BaseProviderContext`.
  */
-const FloatPointDefinition *tracks_make_float_point_definition(const struct FFIJsonValue *json,
-                                                               struct BaseProviderContext *context);
+const FloatPointDefinition *tracks_make_float_point_definition_from_json(const char *json,
+                                                                         struct BaseProviderContext *context);
 
 /**
- * Interpolate a float point definition at `time`.
  *
  * # Safety
  * - `point_definition` must be a valid pointer to a `FloatPointDefinition`.
@@ -810,14 +848,23 @@ void tracks_interpolate_float_batch(const FloatPointDefinition *point_definition
                                     const struct BaseProviderContext *context);
 
 /**
- * QUATERNION POINT DEFINITION
+ * Frees a point definition returned by the matching constructor.
  *
  * # Safety
- * - `json` may be null; if non-null it must point to a valid `FFIJsonValue`.
+ * - `point_definition` must be null or a pointer returned by the matching
+ *   `tracks_make_*_point_definition` function and not already freed.
+ */
+void tracks_free_float_point_definition(FloatPointDefinition *point_definition);
+
+/**
+ * Parse a quaternion point definition from a NUL-terminated UTF-8 JSON document.
+ *
+ * # Safety
+ * - `json` must be a valid, NUL-terminated UTF-8 C string.
  * - `context` must be a valid pointer to a `BaseProviderContext`.
  */
-const struct QuaternionPointDefinition *tracks_make_quat_point_definition(const struct FFIJsonValue *json,
-                                                                          struct BaseProviderContext *context);
+const struct QuaternionPointDefinition *tracks_make_quat_point_definition_from_json(const char *json,
+                                                                                    struct BaseProviderContext *context);
 
 /**
  * Interpolate a Quaternion point definition at `time`.
@@ -858,17 +905,25 @@ void tracks_interpolate_quat_batch(const struct QuaternionPointDefinition *point
                                    const struct BaseProviderContext *context);
 
 /**
- * VECTOR3 POINT DEFINITION
+ * Frees a point definition returned by the matching constructor.
  *
  * # Safety
- * - `json` may be null; if non-null it must point to a valid `FFIJsonValue`.
- * - `context` must be a valid pointer to a `BaseProviderContext`.
+ * - `point_definition` must be null or a pointer returned by the matching
+ *   `tracks_make_*_point_definition` function and not already freed.
  */
-const struct Vector3PointDefinition *tracks_make_vector3_point_definition(const struct FFIJsonValue *json,
-                                                                          struct BaseProviderContext *context);
+void tracks_free_quat_point_definition(struct QuaternionPointDefinition *point_definition);
 
 /**
- * Interpolate a Vector3 point definition at `time`.
+ * Parse a Vector3 point definition from a NUL-terminated UTF-8 JSON document.
+ *
+ * # Safety
+ * - `json` must be a valid, NUL-terminated UTF-8 C string.
+ * - `context` must be a valid pointer to a `BaseProviderContext`.
+ */
+const struct Vector3PointDefinition *tracks_make_vector3_point_definition_from_json(const char *json,
+                                                                                    struct BaseProviderContext *context);
+
+/**
  *
  * # Safety
  * - `point_definition` must be a valid pointer to a `Vector3PointDefinition`.
@@ -906,17 +961,25 @@ void tracks_interpolate_vector3_batch(const struct Vector3PointDefinition *point
                                       const struct BaseProviderContext *context);
 
 /**
- * VECTOR4 POINT DEFINITION
+ * Frees a point definition returned by the matching constructor.
  *
  * # Safety
- * - `json` may be null; if non-null it must point to a valid `FFIJsonValue`.
- * - `context` must be a valid pointer to a `BaseProviderContext`.
+ * - `point_definition` must be null or a pointer returned by the matching
+ *   `tracks_make_*_point_definition` function and not already freed.
  */
-const Vector4PointDefinition *tracks_make_vector4_point_definition(const struct FFIJsonValue *json,
-                                                                   struct BaseProviderContext *context);
+void tracks_free_vector3_point_definition(struct Vector3PointDefinition *point_definition);
 
 /**
- * Interpolate a Vector4 point definition at `time`.
+ * Parse a Vector4 point definition from a NUL-terminated UTF-8 JSON document.
+ *
+ * # Safety
+ * - `json` must be a valid, NUL-terminated UTF-8 C string.
+ * - `context` must be a valid pointer to a `BaseProviderContext`.
+ */
+const Vector4PointDefinition *tracks_make_vector4_point_definition_from_json(const char *json,
+                                                                             struct BaseProviderContext *context);
+
+/**
  *
  * # Safety
  * - `point_definition` must be a valid pointer to a `Vector4PointDefinition`.
@@ -953,7 +1016,29 @@ void tracks_interpolate_vector4_batch(const Vector4PointDefinition *point_defini
                                       uintptr_t len,
                                       const struct BaseProviderContext *context);
 
+/**
+ * Frees a point definition returned by the matching constructor.
+ *
+ * # Safety
+ * - `point_definition` must be null or a pointer returned by the matching
+ *   `tracks_make_*_point_definition` function and not already freed.
+ */
+void tracks_free_vector4_point_definition(Vector4PointDefinition *point_definition);
+
 PathProperty *path_property_create(void);
+
+/**
+ * Create a standalone path property with a known value type.
+ *
+ * The type must match the point definitions later assigned with
+ * `path_property_init`. Use this instead of [`path_property_create`] when the
+ * path is not owned by a track.
+ *
+ * # Safety
+ * - The returned pointer is owned by the caller and must be freed with
+ *   `path_property_free`.
+ */
+PathProperty *path_property_create_typed(WrapBaseValueType ty);
 
 /**
  * # Safety
@@ -1377,6 +1462,74 @@ void (**track_register_game_object_callback(struct Track *track,
  */
 void track_remove_game_object_callback(struct Track *track, void (**callback)(struct GameObject,
                                                                               bool));
+
+/**
+ * Parse a map of path properties (e.g. an object's `animation` field,
+ * `{"offsetPosition": [[...]], "dissolve": "NamedDef", ...}`) from a NUL-terminated UTF-8
+ * JSON document. `null` values and empty arrays are skipped.
+ *
+ * Built-in properties get their value type from the defaults. Any other (custom) property
+ * must be listed in `custom_names` / `custom_types` (parallel arrays of `custom_len` entries);
+ * an unlisted custom property is an error.
+ *
+ * `named_point_defs_json` is the beatmap's `pointDefinitions` object
+ * (`{ "name": [[...], ...] }`); it resolves properties written as a name. May be null.
+ *
+ * Returns an owned map to free with `path_properties_map_free`, or null on error with the
+ * last error set (see `tracks_rs_take_last_error`).
+ *
+ * # Safety
+ * - `json` must be a valid NUL-terminated C string.
+ * - `custom_names` must point to `custom_len` valid NUL-terminated C strings and
+ *   `custom_types` to `custom_len` values; both may be null when `custom_len == 0`.
+ * - `named_point_defs_json` must be null or a valid NUL-terminated C string.
+ * - `context` must be a valid pointer to a `BaseProviderContext`.
+ */
+struct PathPropertiesMap *path_properties_map_from_json(const char *json,
+                                                        const char *const *custom_names,
+                                                        const WrapBaseValueType *custom_types,
+                                                        uintptr_t custom_len,
+                                                        struct BaseProviderContext *context,
+                                                        const char *named_point_defs_json);
+
+/**
+ * Free a map returned by `path_properties_map_from_json`. Null is a no-op.
+ *
+ * # Safety
+ * - `map` must be null or a pointer returned by `path_properties_map_from_json` and not already freed.
+ * - Property pointers obtained from it must not be used afterwards.
+ */
+void path_properties_map_free(struct PathPropertiesMap *map);
+
+/**
+ * Return a `CPathPropertiesMap` with pointers into `map`'s built-in path properties.
+ *
+ * # Safety
+ * - `map` must be a valid pointer to a `PathPropertiesMap`.
+ * - Returned pointers are valid only until `map` is freed.
+ */
+struct CPathPropertiesMap path_properties_map_get_builtins(struct PathPropertiesMap *map);
+
+/**
+ * Get a mutable pointer to a built-in path property of `map` by `PropertyNames`.
+ * Returns null if `id` is not a path property.
+ *
+ * # Safety
+ * - `map` must be a valid pointer to a `PathPropertiesMap`.
+ * - The returned pointer is valid only until `map` is freed.
+ */
+PathProperty *path_properties_map_get_by_name(struct PathPropertiesMap *map, PropertyNames id);
+
+/**
+ * Get a mutable pointer to a path property of `map` by id (built-in or custom).
+ * Returns null if `map` has no such property.
+ *
+ * # Safety
+ * - `map` must be a valid pointer to a `PathPropertiesMap`.
+ * - `id` must be a valid NUL-terminated C string.
+ * - The returned pointer is valid only until `map` is freed.
+ */
+PathProperty *path_properties_map_get(struct PathPropertiesMap *map, const char *id);
 
 /**
  * Create a new `TracksHolder` and return a raw pointer to it.
