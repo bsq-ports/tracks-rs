@@ -451,7 +451,13 @@ impl PathPropertiesMap {
         }
     }
 
-    pub fn load(
+    /// Parses sn Animation into a PathPropertiesMap.
+    /// Uses the caller's provided provider context.
+    ///
+    /// Built-in properties (`offsetPosition`, `dissolve`, ...) get their type from the
+    /// defaults. `type_of` only needs to list the other (custom) properties and their value
+    /// types; a custom property missing from it is an error.
+    pub fn from_path_animation(
         properties: &Animation,
         type_of: &HashMap<String, WrapBaseValueType>,
         context: &mut BaseProviderContext,
@@ -474,7 +480,7 @@ impl PathPropertiesMap {
                 .ok_or_else(|| format!("property '{name}' is not registered; register it before use"))?;
 
             let definition =
-                BasePointDefinition::load(value, ty, context, named_point_defs)?;
+                BasePointDefinition::from_point_def_as_type(value, ty, context, named_point_defs)?;
             result.insert(name.to_string(), PathProperty::new(Some(definition), ty));
         }
 

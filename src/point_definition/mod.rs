@@ -180,6 +180,11 @@ where
                     GroupType::Flag => {
                         let mut got_easing = false;
                         let mut got_spline = false;
+                        // Loads flags into a Vec.
+                        // eagerly checks for easing and spline to avoid re-iterating
+                        // the list multiple times.
+                        // the first appearance of easing and spline are parsed
+                        // and then excluded from the flags list.
                         let flags_vec: Vec<PointFlag> = group
                             .1
                             .iter()
@@ -246,13 +251,19 @@ where
         )
     }
 
-    fn load(
+    /// Parses a PointDefinitionKeyframesRef into a PointDefinition
+    ///
+    /// Input shapes are enforced by the type which means this function
+    /// can't return an Error
+    fn from_keyframes(
         value: PointDefinitionKeyframesRef,
         context: &mut BaseProviderContext
     ) -> Self
     where
         Self: Sized,
     {
+        // Helper type since a single-point has a different
+        // type from a list of points.
         enum Point<'p> {
             Plain(&'p PlainPointDef),
             Full(&'p PointDef),
@@ -302,6 +313,7 @@ where
             }
         }
 
+        // turn the keyframes into a list of points.
         let array = match value {
             PointDefinitionKeyframesRef::SinglePoint(point) => {
                 vec![Point::Plain(point)]
@@ -313,13 +325,18 @@ where
 
         let mut points: Vec<Self::PointData> = Vec::new();
         for point in array {
+
             if point.values().is_empty() { continue }
             use crate::prelude::load_values;
+
             let time = point.time();
             let easing = point.easing();
             let spline = point.spline();
             let flags = point.flags();
+
             let mut values = load_values(point.values(), context);
+            // insert time at the end of values
+            // for crate_point_data to work.
             match values.last_mut() {
                 Some(ValueProvider::Static(s)) => s.values.push(time),
                 _ => values.push(ValueProvider::Static(r#static::StaticValues::new(vec![time], false))),
@@ -329,6 +346,7 @@ where
                 .iter()
                 .map(|m| Self::load_modifier(m, context))
                 .collect();
+
             let point_data = Self::create_point_data(
                 values.into(),
                 modifiers,

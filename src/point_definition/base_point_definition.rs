@@ -344,7 +344,11 @@ mod mapping_data {
     use crate::point_definition::vector3_point_definition::Vector3PointDefinition;
 
     impl BasePointDefinition {
-        pub fn load(
+        /// parses a PointDefinition into a BasePointDefinition.
+        /// since PointDefinition may be a string reference,
+        /// named_point_defs is used to look up the keyframes
+        /// before deferring to from_keyframes_as_type.
+        pub fn from_point_def_as_type(
             value: &PointDefinition,
             ty: WrapBaseValueType,
             context: &mut BaseProviderContext,
@@ -359,20 +363,22 @@ mod mapping_data {
                 }
                 _ => value.as_concrete_ref().unwrap() // Reference is the only invalid state for unwrapping
             };
-            Self::load_as(value, ty, context)
+            Self::from_keyframes_as_type(value, ty, context)
         }
 
-        pub fn load_as(
+        /// Parses a point definition keyframes value into a
+        /// BasePointDefinition, based on the WrapBaseValueType.
+        pub fn from_keyframes_as_type(
             value: PointDefinitionKeyframesRef,
             ty: WrapBaseValueType,
             context: &mut BaseProviderContext,
         ) -> Result<Self, String> {
 
             Ok(match ty {
-                WrapBaseValueType::Float => BasicPointDefinition::<f32>::load(value, context).into(),
-                WrapBaseValueType::Vec3 => Vector3PointDefinition::load(value, context).into(),
-                WrapBaseValueType::Vec4 => BasicPointDefinition::<glam::Vec4>::load(value, context).into(),
-                WrapBaseValueType::Quat => QuaternionPointDefinition::load(value, context).into(),
+                WrapBaseValueType::Float => BasicPointDefinition::<f32>::from_keyframes(value, context).into(),
+                WrapBaseValueType::Vec3 => Vector3PointDefinition::from_keyframes(value, context).into(),
+                WrapBaseValueType::Vec4 => BasicPointDefinition::<glam::Vec4>::from_keyframes(value, context).into(),
+                WrapBaseValueType::Quat => QuaternionPointDefinition::from_keyframes(value, context).into(),
                 WrapBaseValueType::Unknown => {
                     return Err("point definition type cannot be unknown".to_owned())
                 }

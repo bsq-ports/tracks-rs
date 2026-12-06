@@ -1,6 +1,8 @@
 use std::ops::{Add, Div, Mul, Sub};
 use bs_mapping_data::animation::ModifierOperation;
 
+/// Extension trait for bs-mapping-data's ModifierOperation
+/// to allow applying the operation on values.
 pub trait ModifierOperationExt {
     fn apply<T>(self, acc: T, value: T) -> T
     where
