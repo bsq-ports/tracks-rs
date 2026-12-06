@@ -16,7 +16,7 @@ use serde_json::Value as JsonValue;
 #[cfg(feature = "json")]
 use serde_json::json;
 
-use bs_mapping_data::animation::{ConcretePointDefinitionRef, PointValue, ModifierValue, ModifierOperation};
+use bs_mapping_data::animation::{PointDefinitionKeyframesRef, PointValue, ModifierValue, ModifierOperation};
 use bs_mapping_data::animation::{PlainPointDef, PointDef, Spline, PointFlag};
 use bs_mapping_data::easing::{EasingFunction, NoodleEasing};
 use smallvec::SmallVec;
@@ -247,7 +247,7 @@ where
     }
 
     fn load(
-        value: ConcretePointDefinitionRef,
+        value: PointDefinitionKeyframesRef,
         context: &mut BaseProviderContext
     ) -> Self
     where
@@ -303,10 +303,10 @@ where
         }
 
         let array = match value {
-            ConcretePointDefinitionRef::SinglePoint(point) => {
+            PointDefinitionKeyframesRef::SinglePoint(point) => {
                 vec![Point::Plain(point)]
             }
-            ConcretePointDefinitionRef::Points(points) => {
+            PointDefinitionKeyframesRef::Points(points) => {
                 points.iter().map(|p| Point::Full(p)).collect()
             }
         };

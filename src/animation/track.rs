@@ -1,7 +1,7 @@
 use std::{fmt::Display, rc::Rc, str::FromStr};
 use std::fmt::Formatter;
 use ahash::HashMap;
-use bs_mapping_data::animation::{Animation, ConcretePointDefinition, PointDefinition};
+use bs_mapping_data::animation::{Animation, PointDefinitionKeyframes, PointDefinition};
 use crate::{
     animation::property::{PathProperty, ValueProperty},
     base_value::WrapBaseValueType,
@@ -455,7 +455,7 @@ impl PathPropertiesMap {
         properties: &Animation,
         type_of: &HashMap<String, WrapBaseValueType>,
         context: &mut BaseProviderContext,
-        named_point_defs: &HashMap<String, ConcretePointDefinition>,
+        named_point_defs: &HashMap<String, PointDefinitionKeyframes>,
     ) -> Result<Self, String> {
         let builtin = PathPropertiesMap::default();
         let mut result = PathPropertiesMap::default();

@@ -334,7 +334,7 @@ mod json {
 }
 mod mapping_data {
     use ahash::HashMap;
-    use bs_mapping_data::animation::{ConcretePointDefinition, ConcretePointDefinitionRef, PointDefinition};
+    use bs_mapping_data::animation::{PointDefinitionKeyframes, PointDefinitionKeyframesRef, PointDefinition};
     use crate::base_provider_context::BaseProviderContext;
     use crate::base_value::WrapBaseValueType;
     use crate::point_definition::base_point_definition::BasePointDefinition;
@@ -348,7 +348,7 @@ mod mapping_data {
             value: &PointDefinition,
             ty: WrapBaseValueType,
             context: &mut BaseProviderContext,
-            named_point_defs: &HashMap<String, ConcretePointDefinition>,
+            named_point_defs: &HashMap<String, PointDefinitionKeyframes>,
         ) -> Result<Self, String> {
             let value = match value {
                 PointDefinition::Reference(name) => {
@@ -363,7 +363,7 @@ mod mapping_data {
         }
 
         pub fn load_as(
-            value: ConcretePointDefinitionRef,
+            value: PointDefinitionKeyframesRef,
             ty: WrapBaseValueType,
             context: &mut BaseProviderContext,
         ) -> Result<Self, String> {
