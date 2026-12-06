@@ -308,47 +308,28 @@ namespace TracksRs
             ArgumentNullException.ThrowIfNull(context);
 
             var count = customTypes?.Count ?? 0;
-            var nameHandles = new Utf8Handle[count];
-            var names = new IntPtr[count];
+            var names = new string[count];
             var types = new NativeWrapBaseValueType[count];
-            try
+            if (customTypes != null)
             {
-                if (customTypes != null)
+                var i = 0;
+                foreach (var pair in customTypes)
                 {
-                    var i = 0;
-                    foreach (var pair in customTypes)
-                    {
-                        ArgumentNullException.ThrowIfNull(pair.Key);
-                        types[i] = BasePointDefinition.ToNativeType(pair.Value);
-                        nameHandles[i] = new Utf8Handle(pair.Key);
-                        names[i] = nameHandles[i].Pointer;
-                        i++;
-                    }
-                }
-
-                IntPtr handle;
-                using (var jsonHandle = new Utf8Handle(json))
-                using (var namedHandle = new Utf8Handle(namedPointDefinitions))
-                {
-                    handle = NativeMethods.path_properties_map_from_json(
-                        jsonHandle.Pointer, names, types, new UIntPtr((uint)count),
-                        context.Handle, namedHandle.Pointer);
-                }
-
-                if (handle == IntPtr.Zero)
-                {
-                    TracksRuntime.CheckError();
-                    throw new TracksException("Failed to parse the path properties.");
-                }
-                return new PathPropertiesMap(handle);
-            }
-            finally
-            {
-                foreach (var nameHandle in nameHandles)
-                {
-                    nameHandle?.Dispose();
+                    ArgumentNullException.ThrowIfNull(pair.Key);
+                    names[i] = pair.Key;
+                    types[i] = BasePointDefinition.ToNativeType(pair.Value);
+                    i++;
                 }
             }
+
+            var handle = NativeMethods.path_properties_map_from_json(
+                json, names, types, new UIntPtr((uint)count), context.Handle, namedPointDefinitions);
+            if (handle == IntPtr.Zero)
+            {
+                TracksRuntime.CheckError();
+                throw new TracksException("Failed to parse the path properties.");
+            }
+            return new PathPropertiesMap(handle);
         }
 
         protected override void DestroyNative(IntPtr handle) => NativeMethods.path_properties_map_free(handle);
@@ -357,11 +338,7 @@ namespace TracksRs
         public PathProperty? GetPathProperty(string id)
         {
             ArgumentNullException.ThrowIfNull(id);
-            IntPtr pointer;
-            using (var idHandle = new Utf8Handle(id))
-            {
-                pointer = NativeMethods.path_properties_map_get(Handle, idHandle.Pointer);
-            }
+            var pointer = NativeMethods.path_properties_map_get(Handle, id);
             TracksRuntime.CheckError();
             return pointer == IntPtr.Zero ? null : new PathProperty(pointer, this, false);
         }

@@ -185,13 +185,8 @@ namespace TracksRs
             ArgumentNullException.ThrowIfNull(tracksHolder);
             ArgumentNullException.ThrowIfNull(context);
 
-            NativeCEventDataList list;
-            using (var jsonHandle = new Utf8Handle(json))
-            using (var namedHandle = new Utf8Handle(namedPointDefinitions))
-            {
-                list = NativeMethods.event_data_from_json(
-                    jsonHandle.Pointer, bpm, tracksHolder.Handle, context.Handle, namedHandle.Pointer);
-            }
+            var list = NativeMethods.event_data_from_json(
+                json, bpm, tracksHolder.Handle, context.Handle, namedPointDefinitions);
 
             try
             {

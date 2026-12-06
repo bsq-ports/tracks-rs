@@ -103,9 +103,12 @@ namespace TracksRs.Interop
         [DllImport(LibraryName, CallingConvention = Cdecl, ExactSpelling = true)]
         internal static extern void event_data_dispose(IntPtr eventData);
 
+#if !NETSTANDARD2_0
         [DllImport(LibraryName, CallingConvention = Cdecl, ExactSpelling = true)]
         internal static extern NativeCEventDataList event_data_from_json(
-            IntPtr eventJson, float bpm, IntPtr holder, IntPtr context, IntPtr namedPointDefsJson);
+            [MarshalAs(Utf8)] string eventJson, float bpm, IntPtr holder, IntPtr context,
+            [MarshalAs(Utf8)] string? namedPointDefsJson);
+#endif
 
         [DllImport(LibraryName, CallingConvention = Cdecl, ExactSpelling = true)]
         internal static extern void event_data_list_free(NativeCEventDataList list);
@@ -365,16 +368,49 @@ namespace TracksRs.Interop
 
         // ---- path properties map -------------------------------------------
 
-        [DllImport(LibraryName, CallingConvention = Cdecl, ExactSpelling = true)]
-        internal static extern IntPtr path_properties_map_from_json(
-            IntPtr json, IntPtr[]? customNames, NativeWrapBaseValueType[]? customTypes, UIntPtr customLength,
+        // No target can marshal a UTF-8 string array, so convert each name by hand.
+        [DllImport(LibraryName, CallingConvention = Cdecl, ExactSpelling = true, EntryPoint = "path_properties_map_from_json")]
+        private static extern IntPtr path_properties_map_from_json_raw(
+            IntPtr json, IntPtr[] customNames, NativeWrapBaseValueType[] customTypes, UIntPtr customLength,
             IntPtr context, IntPtr namedPointDefsJson);
+
+        internal static IntPtr path_properties_map_from_json(
+            string json, string[] customNames, NativeWrapBaseValueType[] customTypes, UIntPtr customLength,
+            IntPtr context, string? namedPointDefsJson)
+        {
+            var names = new TracksRs.Utf8Handle[customNames.Length];
+            try
+            {
+                var pointers = new IntPtr[customNames.Length];
+                for (var i = 0; i < customNames.Length; i++)
+                {
+                    names[i] = new TracksRs.Utf8Handle(customNames[i]);
+                    pointers[i] = names[i].Pointer;
+                }
+
+                using (var buffer = new TracksRs.Utf8Handle(json))
+                using (var named = new TracksRs.Utf8Handle(namedPointDefsJson))
+                {
+                    return path_properties_map_from_json_raw(
+                        buffer.Pointer, pointers, customTypes, customLength, context, named.Pointer);
+                }
+            }
+            finally
+            {
+                foreach (var name in names)
+                {
+                    name?.Dispose();
+                }
+            }
+        }
+
+#if !NETSTANDARD2_0
+        [DllImport(LibraryName, CallingConvention = Cdecl, ExactSpelling = true)]
+        internal static extern IntPtr path_properties_map_get(IntPtr map, [MarshalAs(Utf8)] string id);
+#endif
 
         [DllImport(LibraryName, CallingConvention = Cdecl, ExactSpelling = true)]
         internal static extern void path_properties_map_free(IntPtr map);
-
-        [DllImport(LibraryName, CallingConvention = Cdecl, ExactSpelling = true)]
-        internal static extern IntPtr path_properties_map_get(IntPtr map, IntPtr id);
 
         [DllImport(LibraryName, CallingConvention = Cdecl, ExactSpelling = true)]
         internal static extern IntPtr path_properties_map_get_by_name(IntPtr map, uint id);
@@ -658,6 +694,31 @@ namespace TracksRs.Interop
             using (var buffer = new TracksRs.Utf8Handle(json))
             {
                 return tracks_make_quat_point_definition_from_json_raw(buffer.Pointer, context);
+            }
+        }
+
+        [DllImport(LibraryName, CallingConvention = Cdecl, ExactSpelling = true, EntryPoint = "event_data_from_json")]
+        private static extern NativeCEventDataList event_data_from_json_raw(
+            IntPtr eventJson, float bpm, IntPtr holder, IntPtr context, IntPtr namedPointDefsJson);
+
+        internal static NativeCEventDataList event_data_from_json(
+            string eventJson, float bpm, IntPtr holder, IntPtr context, string? namedPointDefsJson)
+        {
+            using (var json = new TracksRs.Utf8Handle(eventJson))
+            using (var named = new TracksRs.Utf8Handle(namedPointDefsJson))
+            {
+                return event_data_from_json_raw(json.Pointer, bpm, holder, context, named.Pointer);
+            }
+        }
+
+        [DllImport(LibraryName, CallingConvention = Cdecl, ExactSpelling = true, EntryPoint = "path_properties_map_get")]
+        private static extern IntPtr path_properties_map_get_raw(IntPtr map, IntPtr id);
+
+        internal static IntPtr path_properties_map_get(IntPtr map, string id)
+        {
+            using (var buffer = new TracksRs.Utf8Handle(id))
+            {
+                return path_properties_map_get_raw(map, buffer.Pointer);
             }
         }
 #endif
