@@ -117,6 +117,7 @@ namespace TracksRs
                 };
 
                 var handle = NativeMethods.event_data_to_rust(native);
+                GC.KeepAlive(pointData);
                 TracksRuntime.CheckError();
                 if (handle == IntPtr.Zero)
                 {
@@ -187,6 +188,8 @@ namespace TracksRs
 
             var list = NativeMethods.event_data_from_json(
                 json, bpm, tracksHolder.Handle, context.Handle, namedPointDefinitions);
+            GC.KeepAlive(tracksHolder);
+            GC.KeepAlive(context);
 
             try
             {
@@ -249,6 +252,10 @@ namespace TracksRs
             NativeMethods.start_event_coroutine(
                 Handle, bpm, songTime, context.DangerousHandle, tracksHolder.DangerousHandle,
                 eventData.DangerousHandle);
+            GC.KeepAlive(this);
+            GC.KeepAlive(context);
+            GC.KeepAlive(tracksHolder);
+            GC.KeepAlive(eventData);
             TracksRuntime.CheckError();
         }
 
@@ -259,6 +266,9 @@ namespace TracksRs
             ArgumentNullException.ThrowIfNull(tracksHolder);
 
             NativeMethods.poll_events(Handle, songTime, context.DangerousHandle, tracksHolder.DangerousHandle);
+            GC.KeepAlive(this);
+            GC.KeepAlive(context);
+            GC.KeepAlive(tracksHolder);
             TracksRuntime.CheckError();
         }
     }
@@ -294,6 +304,8 @@ namespace TracksRs
             ArgumentNullException.ThrowIfNull(eventData);
 
             var id = NativeMethods.timeline_add_event(Handle, bpm, eventData.DangerousHandle);
+            GC.KeepAlive(this);
+            GC.KeepAlive(eventData);
             TracksRuntime.CheckError();
             var managed = new EventId(new TrackKey(id.TrackKey.Value), id.Id);
             if (!managed.IsValid)
@@ -307,6 +319,7 @@ namespace TracksRs
         public bool RemoveEvent(EventId id)
         {
             var removed = NativeMethods.timeline_remove_event(Handle, id.ToNative());
+            GC.KeepAlive(this);
             TracksRuntime.CheckError();
             return removed != 0;
         }
@@ -316,6 +329,7 @@ namespace TracksRs
         {
             var removed = NativeMethods.timeline_remove_events_between(
                 Handle, new NativeTrackKey(trackKey.Value), startSongTime, endSongTime);
+            GC.KeepAlive(this);
             TracksRuntime.CheckError();
             return removed;
         }
@@ -324,6 +338,7 @@ namespace TracksRs
         public void Clear()
         {
             NativeMethods.timeline_clear(Handle);
+            GC.KeepAlive(this);
             TracksRuntime.CheckError();
         }
 
@@ -335,6 +350,9 @@ namespace TracksRs
 
             NativeMethods.timeline_apply(
                 Handle, songTime, context.DangerousHandle, tracksHolder.DangerousHandle);
+            GC.KeepAlive(this);
+            GC.KeepAlive(context);
+            GC.KeepAlive(tracksHolder);
             TracksRuntime.CheckError();
         }
 
@@ -356,6 +374,8 @@ namespace TracksRs
                 var result = NativeMethods.timeline_value_at(
                     Handle, songTime, new NativeTrackKey(trackKey.Value), nativeTarget,
                     context.DangerousHandle);
+                GC.KeepAlive(this);
+                GC.KeepAlive(context);
                 TracksRuntime.CheckError();
                 return result.HasValue == 0 ? (TracksValue?)null : TracksValue.FromNative(result.Value);
             }
@@ -384,6 +404,8 @@ namespace TracksRs
                 var result = NativeMethods.timeline_path_interpolate(
                     Handle, songTime, new NativeTrackKey(trackKey.Value), nativeTarget,
                     pathTime, context.DangerousHandle);
+                GC.KeepAlive(this);
+                GC.KeepAlive(context);
                 TracksRuntime.CheckError();
                 return result.HasValue == 0 ? (TracksValue?)null : TracksValue.FromNative(result.Value);
             }
@@ -401,6 +423,7 @@ namespace TracksRs
             {
                 var blend = NativeMethods.timeline_path_blend(
                     Handle, songTime, new NativeTrackKey(trackKey.Value), nativeTarget);
+                GC.KeepAlive(this);
                 TracksRuntime.CheckError();
                 return new PathBlend(
                     blend.Exists != 0,

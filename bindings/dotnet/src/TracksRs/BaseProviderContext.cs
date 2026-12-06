@@ -35,6 +35,7 @@ namespace TracksRs
         {
             ArgumentNullException.ThrowIfNull(name);
             NativeMethods.base_provider_context_set_value(Handle, name, value.ToNative());
+            GC.KeepAlive(this);
             TracksRuntime.CheckError();
         }
 
@@ -58,6 +59,7 @@ namespace TracksRs
         {
             ArgumentNullException.ThrowIfNull(name);
             var raw = NativeMethods.base_provider_context_get_value(Handle, name);
+            GC.KeepAlive(this);
             TracksRuntime.CheckError();
             return TracksValue.FromNative(raw);
         }
@@ -71,6 +73,7 @@ namespace TracksRs
             // an earlier error on this thread.
             TracksRuntime.ClearError();
             var raw = NativeMethods.base_provider_context_get_value(Handle, name);
+            GC.KeepAlive(this);
             if (TracksRuntime.TryTakeError(out _))
             {
                 value = default;
@@ -120,6 +123,7 @@ namespace TracksRs
         {
             ArgumentNullException.ThrowIfNull(name);
             var raw = NativeMethods.base_provider_context_get_type(Handle, name);
+            GC.KeepAlive(this);
             TracksRuntime.CheckError();
             return FromNativeType(raw);
         }
@@ -128,6 +132,7 @@ namespace TracksRs
         public void Update(float deltaTime)
         {
             NativeMethods.base_provider_context_update(Handle, deltaTime);
+            GC.KeepAlive(this);
             TracksRuntime.CheckError();
         }
 

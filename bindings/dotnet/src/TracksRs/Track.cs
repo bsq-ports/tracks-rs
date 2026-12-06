@@ -41,11 +41,17 @@ namespace TracksRs
         /// <summary>Name of the track. Used as the identity inside a <see cref="TracksHolder"/>.</summary>
         public string Name
         {
-            get => NativeString.FromOwnedUtf8Ptr(NativeMethods.track_get_name(Handle));
+            get
+            {
+                var name = NativeMethods.track_get_name(Handle);
+                GC.KeepAlive(this);
+                return NativeString.FromOwnedUtf8Ptr(name);
+            }
             set
             {
                 ArgumentNullException.ThrowIfNull(value);
                 NativeMethods.track_set_name(Handle, value);
+                GC.KeepAlive(this);
                 TracksRuntime.CheckError();
             }
         }
@@ -54,6 +60,7 @@ namespace TracksRs
         public void Reset()
         {
             NativeMethods.track_reset(Handle);
+            GC.KeepAlive(this);
             TracksRuntime.CheckError();
         }
 
@@ -63,6 +70,7 @@ namespace TracksRs
         public void RegisterGameObject(IntPtr gameObject)
         {
             NativeMethods.track_register_game_object(Handle, new NativeGameObject(gameObject));
+            GC.KeepAlive(this);
             TracksRuntime.CheckError();
         }
 
@@ -70,6 +78,7 @@ namespace TracksRs
         public void UnregisterGameObject(IntPtr gameObject)
         {
             NativeMethods.track_unregister_game_object(Handle, new NativeGameObject(gameObject));
+            GC.KeepAlive(this);
             TracksRuntime.CheckError();
         }
 
@@ -77,6 +86,7 @@ namespace TracksRs
         public IntPtr[] GetGameObjects()
         {
             var pointer = NativeMethods.track_get_game_objects(Handle, out var count);
+            GC.KeepAlive(this);
             TracksRuntime.CheckError();
 
             var length = count.ToUInt64();
@@ -124,6 +134,7 @@ namespace TracksRs
             var functionPointer = Marshal.GetFunctionPointerForDelegate(nativeCallback);
             var nativeHandle = NativeMethods.track_register_game_object_callback(
                 Handle, functionPointer, IntPtr.Zero);
+            GC.KeepAlive(this);
             TracksRuntime.CheckError();
             if (nativeHandle == IntPtr.Zero)
             {
@@ -142,6 +153,7 @@ namespace TracksRs
         {
             ArgumentNullException.ThrowIfNull(id);
             var pointer = NativeMethods.track_get_property(Handle, id);
+            GC.KeepAlive(this);
             TracksRuntime.CheckError();
             return pointer == IntPtr.Zero ? null : new ValueProperty(pointer, this);
         }
@@ -150,6 +162,7 @@ namespace TracksRs
         public ValueProperty? GetProperty(PropertyNames property)
         {
             var pointer = NativeMethods.track_get_property_by_name(Handle, (uint)property);
+            GC.KeepAlive(this);
             TracksRuntime.CheckError();
             return pointer == IntPtr.Zero ? null : new ValueProperty(pointer, this);
         }
@@ -160,6 +173,8 @@ namespace TracksRs
             ArgumentNullException.ThrowIfNull(id);
             ArgumentNullException.ThrowIfNull(property);
             NativeMethods.track_register_property(Handle, id, property.DangerousHandle);
+            GC.KeepAlive(this);
+            GC.KeepAlive(property);
             TracksRuntime.CheckError();
         }
 
@@ -170,6 +185,7 @@ namespace TracksRs
         {
             ArgumentNullException.ThrowIfNull(id);
             var pointer = NativeMethods.track_get_path_property(Handle, id);
+            GC.KeepAlive(this);
             TracksRuntime.CheckError();
             return pointer == IntPtr.Zero ? null : new PathProperty(pointer, this, false);
         }
@@ -178,6 +194,7 @@ namespace TracksRs
         public PathProperty? GetPathProperty(PropertyNames property)
         {
             var pointer = NativeMethods.track_get_path_property_by_name(Handle, (uint)property);
+            GC.KeepAlive(this);
             TracksRuntime.CheckError();
             return pointer == IntPtr.Zero ? null : new PathProperty(pointer, this, false);
         }
@@ -188,6 +205,8 @@ namespace TracksRs
             ArgumentNullException.ThrowIfNull(id);
             ArgumentNullException.ThrowIfNull(property);
             NativeMethods.track_register_path_property(Handle, id, property.DangerousHandle);
+            GC.KeepAlive(this);
+            GC.KeepAlive(property);
             TracksRuntime.CheckError();
         }
 
@@ -197,6 +216,7 @@ namespace TracksRs
         public TrackValues GetValues()
         {
             var values = NativeMethods.track_get_properties_values(Handle);
+            GC.KeepAlive(this);
             TracksRuntime.CheckError();
             return new TrackValues
             {
@@ -226,6 +246,8 @@ namespace TracksRs
 
             var values = NativeMethods.track_get_path_properties_values(
                 Handle, time, context.DangerousHandle);
+            GC.KeepAlive(this);
+            GC.KeepAlive(context);
             TracksRuntime.CheckError();
             return new TrackPathValues
             {
@@ -307,6 +329,7 @@ namespace TracksRs
             {
                 NativeMethods.track_remove_game_object_callback(
                     track.DangerousHandle, _nativeHandle);
+                GC.KeepAlive(track);
                 TracksRuntime.CheckError();
             }
 

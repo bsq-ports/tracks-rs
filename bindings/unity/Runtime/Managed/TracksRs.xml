@@ -483,6 +483,17 @@
         <member name="P:TracksRs.TracksNativeObject.IsDisposed">
             <summary>True once this wrapper has been disposed.</summary>
         </member>
+        <member name="P:TracksRs.TracksNativeObject.Handle">
+            <summary>
+            The native pointer. Throws once disposed.
+            </summary>
+            <remarks>
+            After the call that receives this pointer, call <c>GC.KeepAlive</c> on its
+            wrapper. Without that, the wrapper can become unreachable once the pointer
+            has been read, and its finalizer may free the native object while the call
+            is still using it. The same applies to <see cref="P:TracksRs.TracksNativeObject.DangerousHandle"/>.
+            </remarks>
+        </member>
         <member name="M:TracksRs.TracksNativeObject.TransferNativeOwnership">
             <summary>
             Hand the native pointer over to another owner (the tracks holder takes
@@ -534,6 +545,18 @@
             <summary>
             Take the pending native error for the current thread without throwing.
             </summary>
+        </member>
+        <member name="M:TracksRs.NativeString.FromUtf8Ptr(System.IntPtr)">
+            <summary>
+            Copy a NUL-terminated UTF-8 string from native memory. Null yields an empty string.
+            The caller keeps ownership of <paramref name="ptr"/>.
+            </summary>
+            <remarks>
+            Unsafe: reads bytes through a raw pointer until it finds the terminating NUL.
+            <paramref name="ptr"/> must be null or point to a readable, NUL-terminated buffer
+            that stays valid until this returns, as the library's returned strings do;
+            otherwise the scan reads past the allocation.
+            </remarks>
         </member>
         <member name="M:TracksRs.NativeString.FromOwnedUtf8Ptr(System.IntPtr)">
             <summary>

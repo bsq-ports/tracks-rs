@@ -25,6 +25,15 @@ namespace TracksRs
         /// <summary>True once this wrapper has been disposed.</summary>
         public bool IsDisposed => _disposed || _handle == IntPtr.Zero;
 
+        /// <summary>
+        /// The native pointer. Throws once disposed.
+        /// </summary>
+        /// <remarks>
+        /// After the call that receives this pointer, call <c>GC.KeepAlive</c> on its
+        /// wrapper. Without that, the wrapper can become unreachable once the pointer
+        /// has been read, and its finalizer may free the native object while the call
+        /// is still using it. The same applies to <see cref="DangerousHandle"/>.
+        /// </remarks>
         internal IntPtr Handle
         {
             get

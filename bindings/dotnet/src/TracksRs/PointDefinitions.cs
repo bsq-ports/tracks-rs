@@ -94,17 +94,26 @@ namespace TracksRs
             var nativeType = ToNativeType(valueType);
             var handle = NativeMethods.tracks_make_base_point_definition_from_json(
                 json, nativeType, context.Handle);
+            GC.KeepAlive(context);
             return new BasePointDefinition(CreateChecked(handle), valueType);
         }
 
-        public override ulong Count =>
-            NativeMethods.tracks_base_point_definition_count(Handle).ToUInt64();
+        public override ulong Count
+        {
+            get
+            {
+                var count = NativeMethods.tracks_base_point_definition_count(Handle);
+                GC.KeepAlive(this);
+                return count.ToUInt64();
+            }
+        }
 
         public override bool HasBaseProvider
         {
             get
             {
                 var value = NativeMethods.tracks_base_point_definition_has_base_provider(Handle);
+                GC.KeepAlive(this);
                 TracksRuntime.CheckError();
                 return value != 0;
             }
@@ -115,6 +124,7 @@ namespace TracksRs
             get
             {
                 var type = NativeMethods.tracks_base_point_definition_get_type(Handle);
+                GC.KeepAlive(this);
                 TracksRuntime.CheckError();
                 return BaseProviderContext.FromNativeType(type);
             }
@@ -125,6 +135,8 @@ namespace TracksRs
             ArgumentNullException.ThrowIfNull(context);
             var raw = NativeMethods.tracks_interpolate_base_point_definition(
                 Handle, time, out var last, context.Handle);
+            GC.KeepAlive(this);
+            GC.KeepAlive(context);
             TracksRuntime.CheckError();
             isLast = last != 0;
             return TracksValue.FromNative(raw);
@@ -156,16 +168,26 @@ namespace TracksRs
             ArgumentNullException.ThrowIfNull(json);
             ArgumentNullException.ThrowIfNull(context);
             var handle = NativeMethods.tracks_make_float_point_definition_from_json(json, context.Handle);
+            GC.KeepAlive(context);
             return new FloatPointDefinition(CreateChecked(handle));
         }
 
-        public override ulong Count => NativeMethods.tracks_float_count(Handle).ToUInt64();
+        public override ulong Count
+        {
+            get
+            {
+                var count = NativeMethods.tracks_float_count(Handle);
+                GC.KeepAlive(this);
+                return count.ToUInt64();
+            }
+        }
 
         public override bool HasBaseProvider
         {
             get
             {
                 var value = NativeMethods.tracks_float_has_base_provider(Handle);
+                GC.KeepAlive(this);
                 TracksRuntime.CheckError();
                 return value != 0;
             }
@@ -185,6 +207,8 @@ namespace TracksRs
         {
             ArgumentNullException.ThrowIfNull(context);
             var result = NativeMethods.tracks_interpolate_float(Handle, time, context.Handle);
+            GC.KeepAlive(this);
+            GC.KeepAlive(context);
             TracksRuntime.CheckError();
             return new FloatInterpolationResult(result.Value, result.IsLast != 0);
         }
@@ -207,6 +231,8 @@ namespace TracksRs
                 {
                     NativeMethods.tracks_interpolate_float_batch(
                         Handle, timesPtr, outputPtr, new UIntPtr((uint)times.Length), context.Handle);
+                    GC.KeepAlive(this);
+                    GC.KeepAlive(context);
                 }
             }
             TracksRuntime.CheckError();
@@ -227,16 +253,26 @@ namespace TracksRs
             ArgumentNullException.ThrowIfNull(json);
             ArgumentNullException.ThrowIfNull(context);
             var handle = NativeMethods.tracks_make_vector3_point_definition_from_json(json, context.Handle);
+            GC.KeepAlive(context);
             return new Vector3PointDefinition(CreateChecked(handle));
         }
 
-        public override ulong Count => NativeMethods.tracks_vector3_count(Handle).ToUInt64();
+        public override ulong Count
+        {
+            get
+            {
+                var count = NativeMethods.tracks_vector3_count(Handle);
+                GC.KeepAlive(this);
+                return count.ToUInt64();
+            }
+        }
 
         public override bool HasBaseProvider
         {
             get
             {
                 var value = NativeMethods.tracks_vector3_has_base_provider(Handle);
+                GC.KeepAlive(this);
                 TracksRuntime.CheckError();
                 return value != 0;
             }
@@ -256,6 +292,8 @@ namespace TracksRs
         {
             ArgumentNullException.ThrowIfNull(context);
             var result = NativeMethods.tracks_interpolate_vector3(Handle, time, context.Handle);
+            GC.KeepAlive(this);
+            GC.KeepAlive(context);
             TracksRuntime.CheckError();
             return new Vector3InterpolationResult(
                 new TracksVector3(result.Value.X, result.Value.Y, result.Value.Z), result.IsLast != 0);
@@ -279,6 +317,8 @@ namespace TracksRs
                 {
                     NativeMethods.tracks_interpolate_vector3_batch(
                         Handle, timesPtr, outputPtr, new UIntPtr((uint)times.Length), context.Handle);
+                    GC.KeepAlive(this);
+                    GC.KeepAlive(context);
                 }
             }
             TracksRuntime.CheckError();
@@ -305,16 +345,26 @@ namespace TracksRs
             ArgumentNullException.ThrowIfNull(json);
             ArgumentNullException.ThrowIfNull(context);
             var handle = NativeMethods.tracks_make_vector4_point_definition_from_json(json, context.Handle);
+            GC.KeepAlive(context);
             return new Vector4PointDefinition(CreateChecked(handle));
         }
 
-        public override ulong Count => NativeMethods.tracks_vector4_count(Handle).ToUInt64();
+        public override ulong Count
+        {
+            get
+            {
+                var count = NativeMethods.tracks_vector4_count(Handle);
+                GC.KeepAlive(this);
+                return count.ToUInt64();
+            }
+        }
 
         public override bool HasBaseProvider
         {
             get
             {
                 var value = NativeMethods.tracks_vector4_has_base_provider(Handle);
+                GC.KeepAlive(this);
                 TracksRuntime.CheckError();
                 return value != 0;
             }
@@ -334,6 +384,8 @@ namespace TracksRs
         {
             ArgumentNullException.ThrowIfNull(context);
             var result = NativeMethods.tracks_interpolate_vector4(Handle, time, context.Handle);
+            GC.KeepAlive(this);
+            GC.KeepAlive(context);
             TracksRuntime.CheckError();
             return new Vector4InterpolationResult(
                 new TracksVector4(result.Value.X, result.Value.Y, result.Value.Z, result.Value.W),
@@ -358,6 +410,8 @@ namespace TracksRs
                 {
                     NativeMethods.tracks_interpolate_vector4_batch(
                         Handle, timesPtr, outputPtr, new UIntPtr((uint)times.Length), context.Handle);
+                    GC.KeepAlive(this);
+                    GC.KeepAlive(context);
                 }
             }
             TracksRuntime.CheckError();
@@ -384,16 +438,26 @@ namespace TracksRs
             ArgumentNullException.ThrowIfNull(json);
             ArgumentNullException.ThrowIfNull(context);
             var handle = NativeMethods.tracks_make_quat_point_definition_from_json(json, context.Handle);
+            GC.KeepAlive(context);
             return new QuaternionPointDefinition(CreateChecked(handle));
         }
 
-        public override ulong Count => NativeMethods.tracks_quat_count(Handle).ToUInt64();
+        public override ulong Count
+        {
+            get
+            {
+                var count = NativeMethods.tracks_quat_count(Handle);
+                GC.KeepAlive(this);
+                return count.ToUInt64();
+            }
+        }
 
         public override bool HasBaseProvider
         {
             get
             {
                 var value = NativeMethods.tracks_quat_has_base_provider(Handle);
+                GC.KeepAlive(this);
                 TracksRuntime.CheckError();
                 return value != 0;
             }
@@ -413,6 +477,8 @@ namespace TracksRs
         {
             ArgumentNullException.ThrowIfNull(context);
             var result = NativeMethods.tracks_interpolate_quat(Handle, time, context.Handle);
+            GC.KeepAlive(this);
+            GC.KeepAlive(context);
             TracksRuntime.CheckError();
             return new QuaternionInterpolationResult(
                 new TracksQuaternion(result.Value.X, result.Value.Y, result.Value.Z, result.Value.W),
@@ -437,6 +503,8 @@ namespace TracksRs
                 {
                     NativeMethods.tracks_interpolate_quat_batch(
                         Handle, timesPtr, outputPtr, new UIntPtr((uint)times.Length), context.Handle);
+                    GC.KeepAlive(this);
+                    GC.KeepAlive(context);
                 }
             }
             TracksRuntime.CheckError();

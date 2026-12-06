@@ -35,6 +35,7 @@ namespace TracksRs
             get
             {
                 var count = NativeMethods.tracks_holder_count(Handle);
+                GC.KeepAlive(this);
                 TracksRuntime.CheckError();
                 return count.ToUInt64();
             }
@@ -54,6 +55,7 @@ namespace TracksRs
             // Rust side takes the Box before it validates the name.
             var pointer = track.TransferNativeOwnership();
             var key = NativeMethods.tracks_holder_add_track(Handle, pointer);
+            GC.KeepAlive(this);
             TracksRuntime.CheckError();
 
             var managed = new TrackKey(key.Value);
@@ -68,6 +70,7 @@ namespace TracksRs
         public Track? TryGetTrack(TrackKey key)
         {
             var pointer = NativeMethods.tracks_holder_get_track(Handle, new NativeTrackKey(key.Value));
+            GC.KeepAlive(this);
             TracksRuntime.CheckError();
             return pointer == IntPtr.Zero ? null : new Track(pointer, this);
         }
@@ -83,6 +86,7 @@ namespace TracksRs
         public Track? TryGetTrackMut(TrackKey key)
         {
             var pointer = NativeMethods.tracks_holder_get_track_mut(Handle, new NativeTrackKey(key.Value));
+            GC.KeepAlive(this);
             TracksRuntime.CheckError();
             return pointer == IntPtr.Zero ? null : new Track(pointer, this);
         }
@@ -92,6 +96,7 @@ namespace TracksRs
         {
             ArgumentNullException.ThrowIfNull(name);
             var pointer = NativeMethods.tracks_holder_get_track_by_name(Handle, name);
+            GC.KeepAlive(this);
             TracksRuntime.CheckError();
             return pointer == IntPtr.Zero ? null : new Track(pointer, this);
         }
@@ -108,6 +113,7 @@ namespace TracksRs
         {
             ArgumentNullException.ThrowIfNull(name);
             var raw = NativeMethods.tracks_holder_get_track_key(Handle, name);
+            GC.KeepAlive(this);
             TracksRuntime.CheckError();
             key = new TrackKey(raw.Value);
             return !key.IsNull;

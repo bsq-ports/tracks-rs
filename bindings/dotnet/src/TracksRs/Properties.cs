@@ -25,6 +25,7 @@ namespace TracksRs
             get
             {
                 var type = NativeMethods.property_get_type(Handle);
+                GC.KeepAlive(this);
                 TracksRuntime.CheckError();
                 return BaseProviderContext.FromNativeType(type);
             }
@@ -36,6 +37,7 @@ namespace TracksRs
             get
             {
                 var property = NativeMethods.property_get_value(Handle);
+                GC.KeepAlive(this);
                 TracksRuntime.CheckError();
                 if (property.Value.HasValue == 0)
                 {
@@ -49,6 +51,7 @@ namespace TracksRs
         public bool TryGetValue(out TracksValue value)
         {
             var property = NativeMethods.property_get_value(Handle);
+            GC.KeepAlive(this);
             TracksRuntime.CheckError();
             if (property.Value.HasValue == 0)
             {
@@ -65,6 +68,7 @@ namespace TracksRs
             get
             {
                 var time = NativeMethods.property_get_last_updated(Handle);
+                GC.KeepAlive(this);
                 TracksRuntime.CheckError();
                 return new TracksTime(time.Seconds, time.Nanoseconds);
             }
@@ -117,12 +121,14 @@ namespace TracksRs
             get
             {
                 var value = NativeMethods.path_property_get_time(Handle);
+                GC.KeepAlive(this);
                 TracksRuntime.CheckError();
                 return value;
             }
             set
             {
                 NativeMethods.path_property_set_time(Handle, value);
+                GC.KeepAlive(this);
                 TracksRuntime.CheckError();
             }
         }
@@ -131,6 +137,7 @@ namespace TracksRs
         public void Finish()
         {
             NativeMethods.path_property_finish(Handle);
+            GC.KeepAlive(this);
             TracksRuntime.CheckError();
         }
 
@@ -138,6 +145,8 @@ namespace TracksRs
         public void Init(BasePointDefinition? pointData)
         {
             NativeMethods.path_property_init(Handle, pointData?.DangerousHandle ?? IntPtr.Zero);
+            GC.KeepAlive(this);
+            GC.KeepAlive(pointData);
             TracksRuntime.CheckError();
         }
 
@@ -147,6 +156,7 @@ namespace TracksRs
             get
             {
                 var type = NativeMethods.path_property_get_type(Handle);
+                GC.KeepAlive(this);
                 TracksRuntime.CheckError();
                 return BaseProviderContext.FromNativeType(type);
             }
@@ -157,6 +167,8 @@ namespace TracksRs
         {
             ArgumentNullException.ThrowIfNull(context);
             var result = NativeMethods.path_property_interpolate(Handle, time, context.Handle);
+            GC.KeepAlive(this);
+            GC.KeepAlive(context);
             TracksRuntime.CheckError();
             if (result.HasValue == 0)
             {
@@ -200,6 +212,8 @@ namespace TracksRs
                 {
                     any = NativeMethods.path_property_interpolate_batch(
                         Handle, timesPtr, outputPtr, new UIntPtr((uint)times.Length), context.Handle) != 0;
+                    GC.KeepAlive(this);
+                    GC.KeepAlive(context);
                 }
             }
             TracksRuntime.CheckError();
@@ -327,6 +341,7 @@ namespace TracksRs
 
             var handle = NativeMethods.Path_properties_map_from_json(
                 json, names, types, new UIntPtr((uint)count), context.Handle, namedPointDefinitions);
+            GC.KeepAlive(context);
             if (handle == IntPtr.Zero)
             {
                 TracksRuntime.CheckError();
@@ -342,6 +357,7 @@ namespace TracksRs
         {
             ArgumentNullException.ThrowIfNull(id);
             var pointer = NativeMethods.path_properties_map_get(Handle, id);
+            GC.KeepAlive(this);
             TracksRuntime.CheckError();
             return pointer == IntPtr.Zero ? null : new PathProperty(pointer, this, false);
         }
@@ -350,6 +366,7 @@ namespace TracksRs
         public PathProperty? GetPathProperty(PropertyNames property)
         {
             var pointer = NativeMethods.path_properties_map_get_by_name(Handle, (uint)property);
+            GC.KeepAlive(this);
             TracksRuntime.CheckError();
             return pointer == IntPtr.Zero ? null : new PathProperty(pointer, this, false);
         }
