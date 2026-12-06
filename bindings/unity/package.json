@@ -13,10 +13,10 @@
   ],
   "author": {
     "name": "tracks-rs contributors",
-    "url": "https://github.com/Futuremappermydud/tracks-rs"
+    "url": "https://github.com/bsq-ports/tracks-rs"
   },
   "license": "GPL-3.0-or-later",
-  "documentationUrl": "https://github.com/Futuremappermydud/tracks-rs/tree/main/bindings/unity",
-  "changelogUrl": "https://github.com/Futuremappermydud/tracks-rs/blob/main/bindings/unity/CHANGELOG.md",
-  "licensesUrl": "https://github.com/Futuremappermydud/tracks-rs/blob/main/LICENSE"
+  "documentationUrl": "https://github.com/bsq-ports/tracks-rs/tree/main/bindings/unity",
+  "changelogUrl": "https://github.com/bsq-ports/tracks-rs/blob/main/bindings/unity/CHANGELOG.md",
+  "licensesUrl": "https://github.com/bsq-ports/tracks-rs/blob/main/LICENSE"
 }

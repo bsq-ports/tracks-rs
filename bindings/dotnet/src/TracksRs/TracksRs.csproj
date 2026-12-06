@@ -24,7 +24,7 @@
     <Description>Managed .NET and Unity bindings for the tracks-rs animation engine. Includes a panic-safe C ABI and bundled native libraries.</Description>
     <PackageTags>unity;animation;tracks;heck;beatsaber;interop</PackageTags>
     <PackageLicenseExpression>GPL-3.0-or-later</PackageLicenseExpression>
-    <RepositoryUrl>https://github.com/Futuremappermydud/tracks-rs</RepositoryUrl>
+    <RepositoryUrl>https://github.com/bsq-ports/tracks-rs</RepositoryUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>

@@ -1,6 +1,6 @@
 # Tracks RS for Unity
 
-Managed Unity bindings for [`tracks-rs`](https://github.com/Futuremappermydud/tracks-rs), an engine-independent port of Heck's base providers, tracks and point definitions.
+Managed Unity bindings for [`tracks-rs`](https://github.com/bsq-ports/tracks-rs), an engine-independent port of Heck's base providers, tracks and point definitions.
 
 The package ships a .NET Standard 2.0 assembly plus prebuilt native plugins, so no Rust toolchain is required in a Unity project.
 
@@ -14,7 +14,7 @@ The package ships a .NET Standard 2.0 assembly plus prebuilt native plugins, so 
 4. For a Git dependency, add this to `Packages/manifest.json`:
 
    ```json
-   "dev.totalbs.tracks-rs": "https://github.com/Futuremappermydud/tracks-rs.git?path=bindings/unity"
+   "dev.totalbs.tracks-rs": "https://github.com/bsq-ports/tracks-rs.git?path=bindings/unity"
    ```
 
 ### Bundled platforms
