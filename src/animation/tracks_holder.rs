@@ -51,9 +51,9 @@ impl TracksHolder {
     }
 
     /// Note: this is an O(n) operation
-    pub fn get_track_key(&mut self, name: &str) -> Option<TrackKey> {
+    pub fn get_track_key(&self, name: &str) -> Option<TrackKey> {
         self.tracks
-            .iter_mut()
+            .iter()
             .find(|t| t.1.name == name)
             .map(|t| t.0)
     }
