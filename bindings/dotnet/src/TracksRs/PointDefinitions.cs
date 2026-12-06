@@ -134,15 +134,14 @@ namespace TracksRs
 
         internal static NativeWrapBaseValueType ToNativeType(TracksValueType type)
         {
-            switch (type)
+            return type switch
             {
-                case TracksValueType.Vector3: return NativeWrapBaseValueType.Vec3;
-                case TracksValueType.Quaternion: return NativeWrapBaseValueType.Quat;
-                case TracksValueType.Vector4: return NativeWrapBaseValueType.Vec4;
-                case TracksValueType.Float: return NativeWrapBaseValueType.Float;
-                default:
-                    throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown point definition value type.");
-            }
+                TracksValueType.Vector3 => NativeWrapBaseValueType.Vec3,
+                TracksValueType.Quaternion => NativeWrapBaseValueType.Quat,
+                TracksValueType.Vector4 => NativeWrapBaseValueType.Vec4,
+                TracksValueType.Float => NativeWrapBaseValueType.Float,
+                _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown point definition value type."),
+            };
         }
     }
 
@@ -198,6 +197,9 @@ namespace TracksRs
             if (times.Length == 0) return Array.Empty<float>();
 
             var output = new float[times.Length];
+            // `fixed` pins both arrays so the GC cannot move them while native code
+            // writes to them. Both hold times.Length elements, the count passed in, so
+            // the native loop stays in bounds; it does not keep the pointers after it returns.
             unsafe
             {
                 fixed (float* timesPtr = times)
@@ -267,6 +269,9 @@ namespace TracksRs
             if (times.Length == 0) return Array.Empty<TracksVector3>();
 
             var output = new NativeWrapVec3[times.Length];
+            // `fixed` pins both arrays so the GC cannot move them while native code
+            // writes to them. Both hold times.Length elements, the count passed in, so
+            // the native loop stays in bounds; it does not keep the pointers after it returns.
             unsafe
             {
                 fixed (float* timesPtr = times)
@@ -343,6 +348,9 @@ namespace TracksRs
             if (times.Length == 0) return Array.Empty<TracksVector4>();
 
             var output = new NativeWrapVec4[times.Length];
+            // `fixed` pins both arrays so the GC cannot move them while native code
+            // writes to them. Both hold times.Length elements, the count passed in, so
+            // the native loop stays in bounds; it does not keep the pointers after it returns.
             unsafe
             {
                 fixed (float* timesPtr = times)
@@ -419,6 +427,9 @@ namespace TracksRs
             if (times.Length == 0) return Array.Empty<TracksQuaternion>();
 
             var output = new NativeWrapQuat[times.Length];
+            // `fixed` pins both arrays so the GC cannot move them while native code
+            // writes to them. Both hold times.Length elements, the count passed in, so
+            // the native loop stays in bounds; it does not keep the pointers after it returns.
             unsafe
             {
                 fixed (float* timesPtr = times)

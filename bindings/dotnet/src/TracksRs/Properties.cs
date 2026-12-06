@@ -190,6 +190,9 @@ namespace TracksRs
             }
 
             bool any;
+            // `fixed` pins both arrays so the GC cannot move them while native code
+            // writes to them. Both hold times.Length elements, the count passed in, so
+            // the native loop stays in bounds; it does not keep the pointers after it returns.
             unsafe
             {
                 fixed (float* timesPtr = times)
@@ -258,19 +261,19 @@ namespace TracksRs
     internal static class ValueOptions
     {
         internal static TracksValue? FromVec3(NativeVec3Option option) =>
-            option.HasValue == 0 ? (TracksValue?)null :
+            option.HasValue == 0 ? null :
             TracksValue.FromVector3(new TracksVector3(option.Value.X, option.Value.Y, option.Value.Z));
 
         internal static TracksValue? FromQuat(NativeQuatOption option) =>
-            option.HasValue == 0 ? (TracksValue?)null :
+            option.HasValue == 0 ? null :
             TracksValue.FromQuaternion(new TracksQuaternion(option.Value.X, option.Value.Y, option.Value.Z, option.Value.W));
 
         internal static TracksValue? FromVec4(NativeVec4Option option) =>
-            option.HasValue == 0 ? (TracksValue?)null :
+            option.HasValue == 0 ? null :
             TracksValue.FromVector4(new TracksVector4(option.Value.X, option.Value.Y, option.Value.Z, option.Value.W));
 
         internal static TracksValue? FromFloat(NativeFloatOption option) =>
-            option.HasValue == 0 ? (TracksValue?)null : TracksValue.FromFloat(option.Value);
+            option.HasValue == 0 ? null : TracksValue.FromFloat(option.Value);
     }
 
     /// <summary>
@@ -322,7 +325,7 @@ namespace TracksRs
                 }
             }
 
-            var handle = NativeMethods.path_properties_map_from_json(
+            var handle = NativeMethods.Path_properties_map_from_json(
                 json, names, types, new UIntPtr((uint)count), context.Handle, namedPointDefinitions);
             if (handle == IntPtr.Zero)
             {

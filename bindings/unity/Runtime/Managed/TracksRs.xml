@@ -168,10 +168,16 @@
         </member>
         <member name="T:TracksRs.Interop.NativeMethods">
             <summary>
-            Raw P/Invoke surface. Every export is declared with the C ABI
-            (cdecl), and every string is marshalled as UTF-8 to match Rust's
-            <c>CStr::to_str</c>. These members are internal; use the safe wrappers.
+            Raw P/Invoke surface. Every export uses the C ABI (cdecl), and every
+            string is marshalled as UTF-8 to match Rust's <c>CStr::to_str</c>.
+            These members are internal; use the safe wrappers.
             </summary>
+            <remarks>
+            On .NET the imports below are source-generated with <c>LibraryImport</c>.
+            netstandard2.0 has neither <c>LibraryImport</c> nor UTF-8 string marshalling,
+            so NativeMethods.NetStandard.cs declares the same members with
+            <c>DllImport</c> and converts strings through <c>Utf8Handle</c>.
+            </remarks>
         </member>
         <member name="T:TracksRs.FloatInterpolationResult">
             <summary>Result of interpolating a float point definition.</summary>

@@ -12,6 +12,11 @@
     <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
 
+  <!-- LibraryImport's generated code needs C# 11. netstandard2.0 (Unity) stays on C# 10. -->
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0'">
+    <LangVersion>11.0</LangVersion>
+  </PropertyGroup>
+
   <PropertyGroup>
     <PackageId>dev.totalbs.tracks_rs</PackageId>
     <Version>0.2.0</Version>

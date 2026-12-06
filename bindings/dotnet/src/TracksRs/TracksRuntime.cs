@@ -126,6 +126,16 @@ namespace TracksRs
 
     internal static class NativeString
     {
+        /// <summary>
+        /// Copy a NUL-terminated UTF-8 string from native memory. Null yields an empty string.
+        /// The caller keeps ownership of <paramref name="ptr"/>.
+        /// </summary>
+        /// <remarks>
+        /// Unsafe: reads bytes through a raw pointer until it finds the terminating NUL.
+        /// <paramref name="ptr"/> must be null or point to a readable, NUL-terminated buffer
+        /// that stays valid until this returns, as the library's returned strings do;
+        /// otherwise the scan reads past the allocation.
+        /// </remarks>
         internal static unsafe string FromUtf8Ptr(IntPtr ptr)
         {
             if (ptr == IntPtr.Zero)

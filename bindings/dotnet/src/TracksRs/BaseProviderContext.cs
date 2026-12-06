@@ -133,14 +133,14 @@ namespace TracksRs
 
         internal static TracksValueType FromNativeType(NativeWrapBaseValueType type)
         {
-            switch (type)
+            return type switch
             {
-                case NativeWrapBaseValueType.Vec3: return TracksValueType.Vector3;
-                case NativeWrapBaseValueType.Quat: return TracksValueType.Quaternion;
-                case NativeWrapBaseValueType.Vec4: return TracksValueType.Vector4;
-                case NativeWrapBaseValueType.Float: return TracksValueType.Float;
-                default: return TracksValueType.Unknown;
-            }
+                NativeWrapBaseValueType.Vec3 => TracksValueType.Vector3,
+                NativeWrapBaseValueType.Quat => TracksValueType.Quaternion,
+                NativeWrapBaseValueType.Vec4 => TracksValueType.Vector4,
+                NativeWrapBaseValueType.Float => TracksValueType.Float,
+                _ => TracksValueType.Unknown,
+            };
         }
     }
 }
