@@ -8,5 +8,6 @@ crates = ["bs-mapping-data"]
 [export]
 include = ["NoodleEasing"]
 
+# TODO: remove this and rename usages in other projects
 [export.rename]
 "NoodleEasing" = "Functions"
