@@ -29,6 +29,41 @@ typedef uint8_t WrapBaseValueType;
 #endif // __STDC_VERSION__ >= 202311L
 #endif // __cplusplus
 
+typedef enum Functions {
+  EaseLinear,
+  EaseStep,
+  EaseInQuad,
+  EaseOutQuad,
+  EaseInOutQuad,
+  EaseInCubic,
+  EaseOutCubic,
+  EaseInOutCubic,
+  EaseInQuart,
+  EaseOutQuart,
+  EaseInOutQuart,
+  EaseInQuint,
+  EaseOutQuint,
+  EaseInOutQuint,
+  EaseInSine,
+  EaseOutSine,
+  EaseInOutSine,
+  EaseInCirc,
+  EaseOutCirc,
+  EaseInOutCirc,
+  EaseInExpo,
+  EaseOutExpo,
+  EaseInOutExpo,
+  EaseInElastic,
+  EaseOutElastic,
+  EaseInOutElastic,
+  EaseInBack,
+  EaseOutBack,
+  EaseInOutBack,
+  EaseInBounce,
+  EaseOutBounce,
+  EaseInOutBounce,
+} Functions;
+
 enum CEventTypeEnum
 #if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
   : uint32_t
@@ -272,7 +307,7 @@ typedef struct CEventData {
    * duration in beats
    */
   float raw_duration;
-  NoodleEasing easing;
+  enum Functions easing;
   uint32_t repeat;
   /**
    * start time on the song clock, in seconds
@@ -596,13 +631,13 @@ void poll_events(struct CoroutineManager *manager,
 /**
  * C-compatible wrapper for easing functions
  */
-float interpolate_easing(NoodleEasing easing_function, float t);
+float interpolate_easing(enum Functions easing_function, float t);
 
 /**
  * Gets an easing function by index (useful for FFI where enums might be troublesome)
  * Returns Functions::EaseLinear if the index is out of bounds
  */
-NoodleEasing get_easing_function_by_index(int32_t index);
+enum Functions get_easing_function_by_index(int32_t index);
 
 /**
  * Gets the total number of available easing functions

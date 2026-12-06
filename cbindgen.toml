@@ -1,0 +1,12 @@
+[parse]
+parse_deps = true
+include = ["bs-mapping-data"]
+
+[parse.expand]
+crates = ["bs-mapping-data"]
+
+[export]
+include = ["NoodleEasing"]
+
+[export.rename]
+"NoodleEasing" = "Functions"
