@@ -155,7 +155,7 @@ namespace TracksRs.Interop
         public NativeVec3Option Scale;
         public NativeQuatOption LocalRotation;
         public NativeVec3Option LocalPosition;
-        public NativeFloatOption DefinitePosition;
+        public NativeVec3Option DefinitePosition;
         public NativeFloatOption Dissolve;
         public NativeFloatOption DissolveArrow;
         public NativeFloatOption Cuttable;

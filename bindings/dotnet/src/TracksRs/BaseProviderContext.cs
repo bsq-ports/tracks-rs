@@ -39,6 +39,19 @@ namespace TracksRs
             TracksRuntime.CheckError();
         }
 
+        /// <summary>
+        /// Set every assigned value in <paramref name="batch"/> in one native call. Use this
+        /// for values that change every frame (song time, head and hand transforms, colors).
+        /// </summary>
+        public void SetValues(BaseValueBatch batch)
+        {
+            ArgumentNullException.ThrowIfNull(batch);
+            batch.Apply(Handle);
+            GC.KeepAlive(this);
+            GC.KeepAlive(batch);
+            TracksRuntime.CheckError();
+        }
+
         /// <summary>Set a float base value.</summary>
         public void SetFloat(string name, float value) => SetValue(name, TracksValue.FromFloat(value));
 

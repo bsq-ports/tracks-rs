@@ -31,7 +31,7 @@ foreach (var e in events)
 }
 
 timeline.Apply(1f, context, holder); // song time in seconds: 1 s is beat 2 of 4
-var offset = holder.GetTrackByName("cube").GetValues().OffsetPosition?.AsVector3();
+var offset = holder.GetTrackByName("cube").GetValues().OffsetPosition;
 Console.WriteLine(offset); // (0, 5, 0)
 ```
 
@@ -159,7 +159,7 @@ using var animator = new MapAnimator(File.ReadAllText("ExpertPlusStandard.dat"),
 // Playhead moved (playing, scrubbing or jumping back).
 animator.Seek(playheadSeconds);
 TrackValues left = animator.GetTrack("left")!.GetValues();
-DrawGizmo(left.OffsetPosition?.AsVector3(), left.Dissolve?.AsFloat());
+DrawGizmo(left.OffsetPosition, left.Dissolve);
 
 // The user adds an event; remember its ids for undo.
 List<EventId> ids = animator.AddEvent(
@@ -176,7 +176,9 @@ Invalid JSON or an event that names an unknown track throws `TracksException`, s
 
 ### Mod (Unity)
 
-In a mod, the song clock drives the same timeline every frame, and the track values are written to the objects on that track.
+In a mod, the song clock drives the same timeline every frame, and each track's values are written to the objects on that track. Per-frame work uses the batch APIs, so a frame costs a handful of native calls however many tracks and objects there are, and allocates nothing.
+
+Objects are registered on their track with `Track.RegisterGameObject`, so the track is the only list of its objects. The library keeps each registered object alive until it is unregistered or its track is destroyed or reset; there are no handles to manage.
 
 ```csharp
 using System.Collections.Generic;
@@ -186,54 +188,99 @@ using UnityEngine;
 public sealed class MapAnimation : MonoBehaviour
 {
     public AudioSource song;
+    public Transform head;
 
     private MapAnimator _animator;
-    private readonly List<(Transform Target, Track Track)> _objects = new List<(Transform, Track)>();
+    private readonly List<Track> _animatedTracks = new List<Track>(); // tracks with at least one object
+    private TrackValuesBatch _values;
+    private BaseValueBatch _bases;
+    private Transform[] _objects = new Transform[64]; // reused every frame
 
-    public void Load(string beatmapJson, float bpm) => _animator = new MapAnimator(beatmapJson, bpm);
+    public void Load(string beatmapJson, float bpm)
+    {
+        _animator = new MapAnimator(beatmapJson, bpm);
+        _bases = new BaseValueBatch("baseHeadPosition", "baseHeadRotation");
+    }
 
     // Call for each spawned object whose customData has a "track".
     public void Attach(Transform target, string trackName)
     {
         var track = _animator.GetTrack(trackName);
-        if (track != null) _objects.Add((target, track));
+        if (track == null) return;
+
+        track.RegisterGameObject(target);
+        if (!_animatedTracks.Exists(t => t.Name == trackName))
+        {
+            _animatedTracks.Add(track);
+            _values = null; // the set of tracks changed: rebuild the batch on the next frame
+        }
     }
+
+    // Call when the object despawns.
+    public void Detach(Transform target, string trackName) =>
+        _animator.GetTrack(trackName)?.UnregisterGameObject(target);
 
     private void Update()
     {
+        // Several base values change every frame, so set them in one call (see BaseValueBatch).
+        var p = head.position;
+        var r = head.rotation;
+        _bases[0] = new TracksVector3(p.x, p.y, p.z);
+        _bases[1] = new TracksQuaternion(r.x, r.y, r.z, r.w);
+        _animator.Context.SetValues(_bases);
+
         _animator.Seek(song.time);
-        foreach (var (target, track) in _objects)
+
+        // Every track's values in one call.
+        _values ??= new TrackValuesBatch(_animatedTracks);
+        _values.Update();
+        for (var i = 0; i < _values.Count; i++)
         {
-            var values = track.GetValues();
-            if (values.OffsetPosition is TracksValue position)
+            ref readonly var values = ref _values[i];
+            var count = _values.GetTrack(i).GetGameObjects(ref _objects);
+            for (var j = 0; j < count; j++)
             {
-                var v = position.AsVector3();
-                target.localPosition = new Vector3(v.X, v.Y, v.Z);
-            }
-            if (values.LocalRotation is TracksValue rotation)
-            {
-                var q = rotation.AsQuaternion();
-                target.localRotation = new Quaternion(q.X, q.Y, q.Z, q.W);
+                var target = _objects[j];
+                if (values.OffsetPosition is TracksVector3 v)
+                {
+                    target.localPosition = new Vector3(v.X, v.Y, v.Z);
+                }
+                if (values.LocalRotation is TracksQuaternion q)
+                {
+                    target.localRotation = new Quaternion(q.X, q.Y, q.Z, q.W);
+                }
             }
         }
     }
 
-    private void OnDestroy() => _animator?.Dispose();
+    private void OnDestroy()
+    {
+        _bases?.Dispose();
+        _animator?.Dispose(); // also releases every object still attached
+    }
 
     // Only on quit: after this, wrappers that were never disposed are leaked, not freed.
     private void OnApplicationQuit() => TracksRuntime.Shutdown();
 }
 ```
 
-Notes and walls move along a path over their lifetime. Sample it with the object's progress `t` (0 at spawn, 1 at despawn). `AssignPathAnimation` events set the track's path, and an object's own `animation` object parses into a `PathPropertiesMap`:
+Notes and walls move along a path over their lifetime. Sample it with each object's progress `t` (0 at spawn, 1 at despawn). `AssignPathAnimation` events set a track's path, and an object's own `animation` object parses into a `PathPropertiesMap`. Both have batch forms that sample every visible object in one call, writing straight into arrays you reuse every frame:
 
 ```csharp
 // Once per object, from its customData.animation.
-using var animation = PathPropertiesMap.Parse(animationJson, _animator.Context);
+var animation = PathPropertiesMap.Parse(animationJson, _animator.Context);
 
-// Every frame.
-TrackPathValues trackPath = track.GetPathValues(t, _animator.Context);
-TracksValue? ownDissolve = animation.GetPathProperty(PropertyNames.Dissolve)?.Interpolate(t, _animator.Context);
+// Reused every frame; sized for the most objects you expect to be visible.
+var times = new float[256];
+var trackPaths = new TrackPathValues[256];
+var ownPaths = new TrackPathValues[256];
+var ownMaps = new PathPropertiesMap[256];
+
+// Every frame, for the `count` visible objects on `track`:
+// fill times[i] with each object's progress and ownMaps[i] with its own animation (or null).
+track.GetPathValues(times, trackPaths, count, _animator.Context);
+PathPropertiesMap.GetValues(ownMaps, times, ownPaths, count, _animator.Context);
+float? dissolve = ownPaths[0].Dissolve ?? trackPaths[0].Dissolve;
 ```
 
 Use `TimelineCoroutineManager` whenever the song time can jump, for example in practice mode or after a seek. `CoroutineManager` runs events forwards only.

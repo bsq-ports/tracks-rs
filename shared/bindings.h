@@ -487,7 +487,7 @@ typedef struct CPathPropertiesValues {
   struct Vec3Option scale;
   struct QuatOption local_rotation;
   struct Vec3Option local_position;
-  struct FloatOption definite_position;
+  struct Vec3Option definite_position;
   struct FloatOption dissolve;
   struct FloatOption dissolve_arrow;
   struct FloatOption cuttable;
@@ -536,6 +536,22 @@ struct BaseFFIProviderValues *tracks_make_base_ffi_provider(const BaseFFIProvide
 void base_provider_context_set_value(struct BaseProviderContext *ctx,
                                      const char *base,
                                      struct WrapBaseValue value);
+
+/**
+ * Set `len` base provider values in one call: `names[i]` is set to `values[i]`.
+ * Entries with a null or non-UTF-8 name, or a value of type `Unknown` (unset), are skipped.
+ *
+ * Does nothing if `ctx`, `names` or `values` is null.
+ *
+ * # Safety
+ * - `ctx` must be null or a valid pointer to a `BaseProviderContext`.
+ * - `names` must point to `len` entries, each null or a valid, NUL-terminated C string.
+ * - `values` must point to `len` readable `WrapBaseValue`s.
+ */
+void base_provider_context_set_values(struct BaseProviderContext *ctx,
+                                      const char *const *names,
+                                      const struct WrapBaseValue *values,
+                                      uintptr_t len);
 
 /**
  * Get a base provider value by name as a `WrapBaseValue`.
@@ -691,6 +707,21 @@ struct CEventDataList event_data_from_json(const char *event_json,
  * - `list` must have been returned by `event_data_from_json` and not already freed.
  */
 void event_data_list_free(struct CEventDataList list);
+
+/**
+ * Address of a counter that increases every time any thread records an error.
+ *
+ * Read it once and keep the pointer: it is valid for the life of the library.
+ * A thread that remembers the value it last saw only needs
+ * [`tracks_rs_take_last_error`] when the counter has changed. The counter is
+ * shared by all threads, so a change may come from another thread, in which
+ * case `tracks_rs_take_last_error` returns null.
+ *
+ * # Safety
+ * - This function is FFI-safe and does not unwind. Read the counter atomically
+ *   (for example with a volatile 32-bit load).
+ */
+const uint32_t *tracks_rs_error_generation(void);
 
 /**
  * Take the last error message for the current thread.
@@ -1419,10 +1450,24 @@ struct CPathPropertiesMap track_get_path_properties_map(struct Track *track);
 /**
  * Return a `CPropertiesValues` with the current values of the track's properties.
  * # Safety
- * - `track` must be a valid, non-null pointer to a `Track
+ * - `track` must be a valid, non-null pointer to a `Track`.
  * - The returned struct contains copies of the current property values.
  */
 struct CPropertiesValues track_get_properties_values(struct Track *track);
+
+/**
+ * Copy the current property values of `len` tracks in one call: `out[i]` receives the
+ * values of `tracks[i]`, and a null entry yields empty values.
+ *
+ * Does nothing if `tracks` or `out` is null.
+ *
+ * # Safety
+ * - `tracks` must point to `len` entries, each null or a valid pointer to a `Track`.
+ * - `out` must point to `len` writable `CPropertiesValues`.
+ */
+void tracks_get_properties_values_batch(const struct Track *const *tracks,
+                                        uintptr_t len,
+                                        struct CPropertiesValues *out);
 
 /**
  * Return a `CPathPropertiesValues` with the interpolated values of the track's path properties at the given time.
@@ -1431,11 +1476,43 @@ struct CPropertiesValues track_get_properties_values(struct Track *track);
  * - `ctx` must be a valid, non-null pointer to a `BaseProviderContext`.
  *
  * - The returned struct contains copies of the interpolated property values.
- *
  */
 struct CPathPropertiesValues track_get_path_properties_values(struct Track *track,
                                                               float time,
                                                               const struct BaseProviderContext *ctx);
+
+/**
+ * Interpolate a track's path properties at `len` times in one call, for example
+ * once per object on the track: `out[i]` receives the values at `times[i]`.
+ *
+ * Does nothing if any pointer is null.
+ *
+ * # Safety
+ * - `track` must be a valid pointer to a `Track`, and `ctx` to a `BaseProviderContext`.
+ * - `times` must point to `len` readable floats, and `out` to `len` writable `CPathPropertiesValues`.
+ */
+void track_get_path_properties_values_batch(const struct Track *track,
+                                            const float *times,
+                                            uintptr_t len,
+                                            const struct BaseProviderContext *ctx,
+                                            struct CPathPropertiesValues *out);
+
+/**
+ * Interpolate standalone path-property maps (objects' own `animation`) in one call:
+ * `out[i]` receives the values of `maps[i]` at `times[i]`, and a null map yields empty values.
+ *
+ * Does nothing if any array pointer or `ctx` is null.
+ *
+ * # Safety
+ * - `maps` must point to `len` entries, each null or a valid pointer to a `PathPropertiesMap`.
+ * - `ctx` must be a valid pointer to a `BaseProviderContext`.
+ * - `times` must point to `len` readable floats, and `out` to `len` writable `CPathPropertiesValues`.
+ */
+void path_properties_maps_get_values_batch(const struct PathPropertiesMap *const *maps,
+                                           const float *times,
+                                           uintptr_t len,
+                                           const struct BaseProviderContext *ctx,
+                                           struct CPathPropertiesValues *out);
 
 /**
  * Register a C callback to be invoked when a game object is added/removed.

@@ -16,10 +16,16 @@ use std::cell::RefCell;
 use std::ffi::{CString, c_char};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::ptr;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 thread_local! {
     static LAST_ERROR: RefCell<Option<CString>> = const { RefCell::new(None) };
 }
+
+/// Bumped every time any thread stores an error. Hosts poll it through
+/// [`tracks_rs_error_generation`] so a successful call costs one memory read
+/// instead of a second FFI call to [`tracks_rs_take_last_error`].
+static ERROR_GENERATION: AtomicU32 = AtomicU32::new(0);
 
 /// Run `body`, catching any panic and returning `default` if it panics.
 ///
@@ -59,6 +65,24 @@ pub fn set_last_error(message: String) {
     LAST_ERROR.with(|slot| {
         *slot.borrow_mut() = Some(c_string);
     });
+    // After the store, so a host that sees the new generation also finds the error.
+    ERROR_GENERATION.fetch_add(1, Ordering::Release);
+}
+
+/// Address of a counter that increases every time any thread records an error.
+///
+/// Read it once and keep the pointer: it is valid for the life of the library.
+/// A thread that remembers the value it last saw only needs
+/// [`tracks_rs_take_last_error`] when the counter has changed. The counter is
+/// shared by all threads, so a change may come from another thread, in which
+/// case `tracks_rs_take_last_error` returns null.
+///
+/// # Safety
+/// - This function is FFI-safe and does not unwind. Read the counter atomically
+///   (for example with a volatile 32-bit load).
+#[unsafe(no_mangle)]
+pub extern "C" fn tracks_rs_error_generation() -> *const u32 {
+    ERROR_GENERATION.as_ptr().cast_const()
 }
 
 /// Take the last error message for the current thread.

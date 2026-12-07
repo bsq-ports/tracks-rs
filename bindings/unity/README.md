@@ -57,9 +57,8 @@ public sealed class TracksDemo : MonoBehaviour
 
         var track = _holder.GetTrack(_trackKey);
         var values = track.GetValues();
-        if (values.LocalPosition.HasValue)
+        if (values.LocalPosition is TracksVector3 position)
         {
-            var position = values.LocalPosition.Value.AsVector3();
             transform.localPosition = new Vector3(position.X, position.Y, position.Z);
         }
     }

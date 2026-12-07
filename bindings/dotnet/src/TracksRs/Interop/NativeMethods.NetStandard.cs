@@ -26,6 +26,9 @@ namespace TracksRs.Interop
         [DllImport(LibraryName, CallingConvention = Cdecl, ExactSpelling = true)]
         internal static extern IntPtr tracks_rs_version();
 
+        [DllImport(LibraryName, CallingConvention = Cdecl, ExactSpelling = true)]
+        internal static extern IntPtr tracks_rs_error_generation();
+
         // ---- base provider context ----------------------------------------
 
         [DllImport(LibraryName, CallingConvention = Cdecl, ExactSpelling = true)]
@@ -36,6 +39,12 @@ namespace TracksRs.Interop
 
         [DllImport(LibraryName, CallingConvention = Cdecl, ExactSpelling = true)]
         internal static extern void base_provider_context_update(IntPtr ctx, float delta);
+
+        // Unsafe: `names` and `values` must each point to `length` elements that stay valid
+        // for the call. The native side reads them and keeps neither pointer.
+        [DllImport(LibraryName, CallingConvention = Cdecl, ExactSpelling = true)]
+        internal static extern unsafe void base_provider_context_set_values(
+            IntPtr ctx, IntPtr* names, NativeWrapBaseValue* values, UIntPtr length);
 
         // ---- coroutine manager --------------------------------------------
 
@@ -303,6 +312,12 @@ namespace TracksRs.Interop
         [DllImport(LibraryName, CallingConvention = Cdecl, ExactSpelling = true)]
         internal static extern IntPtr path_properties_map_get_by_name(IntPtr map, uint id);
 
+        // Unsafe: `maps`, `times` and `output` must each point to `length` elements that stay
+        // valid for the call. The native side reads the first two, writes `output` and keeps none.
+        [DllImport(LibraryName, CallingConvention = Cdecl, ExactSpelling = true)]
+        internal static extern unsafe void path_properties_maps_get_values_batch(
+            IntPtr* maps, float* times, UIntPtr length, IntPtr context, NativeCPathPropertiesValues* output);
+
         [DllImport(LibraryName, CallingConvention = Cdecl, ExactSpelling = true)]
         internal static extern NativeCPropertiesMap track_get_properties_map(IntPtr track);
 
@@ -315,6 +330,18 @@ namespace TracksRs.Interop
         [DllImport(LibraryName, CallingConvention = Cdecl, ExactSpelling = true)]
         internal static extern NativeCPathPropertiesValues track_get_path_properties_values(
             IntPtr track, float time, IntPtr context);
+
+        // Unsafe: `tracks` and `output` must each point to `length` elements that stay valid
+        // for the call. The native side reads one, writes the other and keeps neither.
+        [DllImport(LibraryName, CallingConvention = Cdecl, ExactSpelling = true)]
+        internal static extern unsafe void tracks_get_properties_values_batch(
+            IntPtr* tracks, UIntPtr length, NativeCPropertiesValues* output);
+
+        // Unsafe: `times` and `output` must each point to `length` elements that stay valid
+        // for the call. The native side reads one, writes the other and keeps neither.
+        [DllImport(LibraryName, CallingConvention = Cdecl, ExactSpelling = true)]
+        internal static extern unsafe void track_get_path_properties_values_batch(
+            IntPtr track, float* times, UIntPtr length, IntPtr context, NativeCPathPropertiesValues* output);
 
         [DllImport(LibraryName, CallingConvention = Cdecl, ExactSpelling = true)]
         internal static extern IntPtr track_register_game_object_callback(
@@ -353,7 +380,7 @@ namespace TracksRs.Interop
         internal static void base_provider_context_set_value(
             IntPtr ctx, string baseName, NativeWrapBaseValue value)
         {
-            using (var name = new TracksRs.Utf8Handle(baseName))
+            using (var name = new Utf8Handle(baseName))
             {
                 base_provider_context_set_value_raw(ctx, name.Pointer, value);
             }
@@ -365,7 +392,7 @@ namespace TracksRs.Interop
 
         internal static NativeWrapBaseValue base_provider_context_get_value(IntPtr ctx, string baseName)
         {
-            using (var name = new TracksRs.Utf8Handle(baseName))
+            using (var name = new Utf8Handle(baseName))
             {
                 return base_provider_context_get_value_raw(ctx, name.Pointer);
             }
@@ -378,7 +405,7 @@ namespace TracksRs.Interop
         internal static NativeWrappedValues base_provider_context_get_values_array(
             IntPtr ctx, string baseName)
         {
-            using (var name = new TracksRs.Utf8Handle(baseName))
+            using (var name = new Utf8Handle(baseName))
             {
                 return base_provider_context_get_values_array_raw(ctx, name.Pointer);
             }
@@ -391,7 +418,7 @@ namespace TracksRs.Interop
         internal static NativeWrapBaseValueType base_provider_context_get_type(
             IntPtr ctx, string baseName)
         {
-            using (var name = new TracksRs.Utf8Handle(baseName))
+            using (var name = new Utf8Handle(baseName))
             {
                 return base_provider_context_get_type_raw(ctx, name.Pointer);
             }
@@ -402,7 +429,7 @@ namespace TracksRs.Interop
 
         internal static uint string_to_property_name(string name)
         {
-            using (var buffer = new TracksRs.Utf8Handle(name))
+            using (var buffer = new Utf8Handle(name))
             {
                 return string_to_property_name_raw(buffer.Pointer);
             }
@@ -413,7 +440,7 @@ namespace TracksRs.Interop
 
         internal static IntPtr track_create_named(string name)
         {
-            using (var buffer = new TracksRs.Utf8Handle(name))
+            using (var buffer = new Utf8Handle(name))
             {
                 return track_create_named_raw(buffer.Pointer);
             }
@@ -424,7 +451,7 @@ namespace TracksRs.Interop
 
         internal static void track_set_name(IntPtr track, string name)
         {
-            using (var buffer = new TracksRs.Utf8Handle(name))
+            using (var buffer = new Utf8Handle(name))
             {
                 track_set_name_raw(track, buffer.Pointer);
             }
@@ -436,7 +463,7 @@ namespace TracksRs.Interop
 
         internal static void track_register_property(IntPtr track, string id, IntPtr property)
         {
-            using (var buffer = new TracksRs.Utf8Handle(id))
+            using (var buffer = new Utf8Handle(id))
             {
                 track_register_property_raw(track, buffer.Pointer, property);
             }
@@ -447,7 +474,7 @@ namespace TracksRs.Interop
 
         internal static IntPtr track_get_property(IntPtr track, string id)
         {
-            using (var buffer = new TracksRs.Utf8Handle(id))
+            using (var buffer = new Utf8Handle(id))
             {
                 return track_get_property_raw(track, buffer.Pointer);
             }
@@ -459,7 +486,7 @@ namespace TracksRs.Interop
 
         internal static void track_register_path_property(IntPtr track, string id, IntPtr property)
         {
-            using (var buffer = new TracksRs.Utf8Handle(id))
+            using (var buffer = new Utf8Handle(id))
             {
                 track_register_path_property_raw(track, buffer.Pointer, property);
             }
@@ -470,7 +497,7 @@ namespace TracksRs.Interop
 
         internal static IntPtr track_get_path_property(IntPtr track, string id)
         {
-            using (var buffer = new TracksRs.Utf8Handle(id))
+            using (var buffer = new Utf8Handle(id))
             {
                 return track_get_path_property_raw(track, buffer.Pointer);
             }
@@ -482,7 +509,7 @@ namespace TracksRs.Interop
 
         internal static IntPtr tracks_holder_get_track_by_name(IntPtr holder, string name)
         {
-            using (var buffer = new TracksRs.Utf8Handle(name))
+            using (var buffer = new Utf8Handle(name))
             {
                 return tracks_holder_get_track_by_name_raw(holder, buffer.Pointer);
             }
@@ -494,7 +521,7 @@ namespace TracksRs.Interop
 
         internal static NativeTrackKey tracks_holder_get_track_key(IntPtr holder, string name)
         {
-            using (var buffer = new TracksRs.Utf8Handle(name))
+            using (var buffer = new Utf8Handle(name))
             {
                 return tracks_holder_get_track_key_raw(holder, buffer.Pointer);
             }
@@ -507,7 +534,7 @@ namespace TracksRs.Interop
         internal static IntPtr tracks_make_base_point_definition_from_json(
             string json, NativeWrapBaseValueType type, IntPtr context)
         {
-            using (var buffer = new TracksRs.Utf8Handle(json))
+            using (var buffer = new Utf8Handle(json))
             {
                 return tracks_make_base_point_definition_from_json_raw(buffer.Pointer, type, context);
             }
@@ -520,7 +547,7 @@ namespace TracksRs.Interop
         internal static IntPtr tracks_make_float_point_definition_from_json(
             string json, IntPtr context)
         {
-            using (var buffer = new TracksRs.Utf8Handle(json))
+            using (var buffer = new Utf8Handle(json))
             {
                 return tracks_make_float_point_definition_from_json_raw(buffer.Pointer, context);
             }
@@ -533,7 +560,7 @@ namespace TracksRs.Interop
         internal static IntPtr tracks_make_vector3_point_definition_from_json(
             string json, IntPtr context)
         {
-            using (var buffer = new TracksRs.Utf8Handle(json))
+            using (var buffer = new Utf8Handle(json))
             {
                 return tracks_make_vector3_point_definition_from_json_raw(buffer.Pointer, context);
             }
@@ -546,7 +573,7 @@ namespace TracksRs.Interop
         internal static IntPtr tracks_make_vector4_point_definition_from_json(
             string json, IntPtr context)
         {
-            using (var buffer = new TracksRs.Utf8Handle(json))
+            using (var buffer = new Utf8Handle(json))
             {
                 return tracks_make_vector4_point_definition_from_json_raw(buffer.Pointer, context);
             }
@@ -559,7 +586,7 @@ namespace TracksRs.Interop
         internal static IntPtr tracks_make_quat_point_definition_from_json(
             string json, IntPtr context)
         {
-            using (var buffer = new TracksRs.Utf8Handle(json))
+            using (var buffer = new Utf8Handle(json))
             {
                 return tracks_make_quat_point_definition_from_json_raw(buffer.Pointer, context);
             }
@@ -572,8 +599,8 @@ namespace TracksRs.Interop
         internal static NativeCEventDataList event_data_from_json(
             string eventJson, float bpm, IntPtr holder, IntPtr context, string? namedPointDefsJson)
         {
-            using (var json = new TracksRs.Utf8Handle(eventJson))
-            using (var named = new TracksRs.Utf8Handle(namedPointDefsJson))
+            using (var json = new Utf8Handle(eventJson))
+            using (var named = new Utf8Handle(namedPointDefsJson))
             {
                 return event_data_from_json_raw(json.Pointer, bpm, holder, context, named.Pointer);
             }
@@ -584,7 +611,7 @@ namespace TracksRs.Interop
 
         internal static IntPtr path_properties_map_get(IntPtr map, string id)
         {
-            using (var buffer = new TracksRs.Utf8Handle(id))
+            using (var buffer = new Utf8Handle(id))
             {
                 return path_properties_map_get_raw(map, buffer.Pointer);
             }

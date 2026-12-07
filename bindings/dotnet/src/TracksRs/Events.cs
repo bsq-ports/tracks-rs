@@ -437,14 +437,4 @@ namespace TracksRs
             }
         }
     }
-
-    internal static class TrackKeyExtensions
-    {
-        internal static NativeCEventId ToNative(this EventId id) =>
-            new()
-            {
-                TrackKey = new NativeTrackKey(id.TrackKey.Value),
-                Id = id.Id,
-            };
-    }
 }

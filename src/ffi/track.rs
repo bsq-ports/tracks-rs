@@ -4,7 +4,7 @@ use crate::{
     animation::{
         game_object::GameObject,
         property::{PathProperty, ValueProperty},
-        track::{PathPropertiesMap, PropertyNames, Track},
+        track::{PathPropertiesMap, PropertiesMap, PropertyNames, Track},
         tracks_holder::TrackKey,
     },
     base_provider_context::BaseProviderContext,
@@ -616,43 +616,93 @@ pub unsafe extern "C" fn track_get_path_properties_map(track: *mut Track) -> CPa
     )
 }
 
+impl CPropertiesValues {
+    fn from_map(properties: &PropertiesMap) -> Self {
+        CPropertiesValues {
+            position: properties.position.get_value().into(),
+            offset_position: properties.offset_position.get_value().into(),
+            rotation: properties.rotation.get_value().into(),
+            offset_rotation: properties.offset_rotation.get_value().into(),
+            scale: properties.scale.get_value().into(),
+            local_rotation: properties.local_rotation.get_value().into(),
+            local_position: properties.local_position.get_value().into(),
+            dissolve: properties.dissolve.get_value().into(),
+            dissolve_arrow: properties.dissolve_arrow.get_value().into(),
+            time: properties.time.get_value().into(),
+            cuttable: properties.cuttable.get_value().into(),
+            color: properties.color.get_value().into(),
+            attentuation: properties.attentuation.get_value().into(),
+            fog_offset: properties.fog_offset.get_value().into(),
+            height_fog_start_y: properties.height_fog_start_y.get_value().into(),
+            height_fog_height: properties.height_fog_height.get_value().into(),
+        }
+    }
+}
+
+impl CPathPropertiesValues {
+    fn from_map(map: &PathPropertiesMap, time: f32, ctx: &BaseProviderContext) -> Self {
+        CPathPropertiesValues {
+            position: map.position.interpolate(time, ctx).into(),
+            offset_position: map.offset_position.interpolate(time, ctx).into(),
+            rotation: map.rotation.interpolate(time, ctx).into(),
+            offset_rotation: map.offset_rotation.interpolate(time, ctx).into(),
+            scale: map.scale.interpolate(time, ctx).into(),
+            local_rotation: map.local_rotation.interpolate(time, ctx).into(),
+            local_position: map.local_position.interpolate(time, ctx).into(),
+            definite_position: map.definite_position.interpolate(time, ctx).into(),
+            dissolve: map.dissolve.interpolate(time, ctx).into(),
+            dissolve_arrow: map.dissolve_arrow.interpolate(time, ctx).into(),
+            cuttable: map.cuttable.interpolate(time, ctx).into(),
+            color: map.color.interpolate(time, ctx).into(),
+        }
+    }
+}
+
 /// Return a `CPropertiesValues` with the current values of the track's properties.
 /// # Safety
-/// - `track` must be a valid, non-null pointer to a `Track
+/// - `track` must be a valid, non-null pointer to a `Track`.
 /// - The returned struct contains copies of the current property values.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn track_get_properties_values(track: *mut Track) -> CPropertiesValues {
     // Panic firewall: a Rust panic must never unwind into the host.
     crate::ffi::guard::catch(
         "track_get_properties_values",
-        unsafe { std::mem::zeroed() },
-        || {
-            if track.is_null() {
-                return CPropertiesValues::default();
-            }
-
-            let track = unsafe { &mut *track };
-
-            CPropertiesValues {
-                position: track.properties.position.get_value().into(),
-                offset_position: track.properties.offset_position.get_value().into(),
-                rotation: track.properties.rotation.get_value().into(),
-                offset_rotation: track.properties.offset_rotation.get_value().into(),
-                scale: track.properties.scale.get_value().into(),
-                local_rotation: track.properties.local_rotation.get_value().into(),
-                local_position: track.properties.local_position.get_value().into(),
-                dissolve: track.properties.dissolve.get_value().into(),
-                dissolve_arrow: track.properties.dissolve_arrow.get_value().into(),
-                time: track.properties.time.get_value().into(),
-                cuttable: track.properties.cuttable.get_value().into(),
-                color: track.properties.color.get_value().into(),
-                attentuation: track.properties.attentuation.get_value().into(),
-                fog_offset: track.properties.fog_offset.get_value().into(),
-                height_fog_start_y: track.properties.height_fog_start_y.get_value().into(),
-                height_fog_height: track.properties.height_fog_height.get_value().into(),
-            }
+        CPropertiesValues::default(),
+        || match unsafe { track.as_ref() } {
+            Some(track) => CPropertiesValues::from_map(&track.properties),
+            None => CPropertiesValues::default(),
         },
     )
+}
+
+/// Copy the current property values of `len` tracks in one call: `out[i]` receives the
+/// values of `tracks[i]`, and a null entry yields empty values.
+///
+/// Does nothing if `tracks` or `out` is null.
+///
+/// # Safety
+/// - `tracks` must point to `len` entries, each null or a valid pointer to a `Track`.
+/// - `out` must point to `len` writable `CPropertiesValues`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tracks_get_properties_values_batch(
+    tracks: *const *const Track,
+    len: usize,
+    out: *mut CPropertiesValues,
+) {
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("tracks_get_properties_values_batch", (), || {
+        if tracks.is_null() || out.is_null() {
+            return;
+        }
+        let tracks = unsafe { std::slice::from_raw_parts(tracks, len) };
+        let out = unsafe { std::slice::from_raw_parts_mut(out, len) };
+        for (slot, &track) in out.iter_mut().zip(tracks) {
+            *slot = match unsafe { track.as_ref() } {
+                Some(track) => CPropertiesValues::from_map(&track.properties),
+                None => CPropertiesValues::default(),
+            };
+        }
+    })
 }
 
 /// Return a `CPathPropertiesValues` with the interpolated values of the track's path properties at the given time.
@@ -661,7 +711,6 @@ pub unsafe extern "C" fn track_get_properties_values(track: *mut Track) -> CProp
 /// - `ctx` must be a valid, non-null pointer to a `BaseProviderContext`.
 ///
 /// - The returned struct contains copies of the interpolated property values.
-///
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn track_get_path_properties_values(
     track: *mut Track,
@@ -671,55 +720,83 @@ pub unsafe extern "C" fn track_get_path_properties_values(
     // Panic firewall: a Rust panic must never unwind into the host.
     crate::ffi::guard::catch(
         "track_get_path_properties_values",
-        unsafe { std::mem::zeroed() },
-        || {
-            if track.is_null() || ctx.is_null() {
-                return CPathPropertiesValues::default();
+        CPathPropertiesValues::default(),
+        || match unsafe { (track.as_ref(), ctx.as_ref()) } {
+            (Some(track), Some(ctx)) => {
+                CPathPropertiesValues::from_map(&track.path_properties, time, ctx)
             }
-
-            let ctx = unsafe { &*ctx };
-            let track = unsafe { &mut *track };
-
-            CPathPropertiesValues {
-                position: track.path_properties.position.interpolate(time, ctx).into(),
-                offset_position: track
-                    .path_properties
-                    .offset_position
-                    .interpolate(time, ctx)
-                    .into(),
-                rotation: track.path_properties.rotation.interpolate(time, ctx).into(),
-                offset_rotation: track
-                    .path_properties
-                    .offset_rotation
-                    .interpolate(time, ctx)
-                    .into(),
-                scale: track.path_properties.scale.interpolate(time, ctx).into(),
-                local_rotation: track
-                    .path_properties
-                    .local_rotation
-                    .interpolate(time, ctx)
-                    .into(),
-                local_position: track
-                    .path_properties
-                    .local_position
-                    .interpolate(time, ctx)
-                    .into(),
-                definite_position: track
-                    .path_properties
-                    .definite_position
-                    .interpolate(time, ctx)
-                    .into(),
-                dissolve: track.path_properties.dissolve.interpolate(time, ctx).into(),
-                dissolve_arrow: track
-                    .path_properties
-                    .dissolve_arrow
-                    .interpolate(time, ctx)
-                    .into(),
-                cuttable: track.path_properties.cuttable.interpolate(time, ctx).into(),
-                color: track.path_properties.color.interpolate(time, ctx).into(),
-            }
+            _ => CPathPropertiesValues::default(),
         },
     )
+}
+
+/// Interpolate a track's path properties at `len` times in one call, for example
+/// once per object on the track: `out[i]` receives the values at `times[i]`.
+///
+/// Does nothing if any pointer is null.
+///
+/// # Safety
+/// - `track` must be a valid pointer to a `Track`, and `ctx` to a `BaseProviderContext`.
+/// - `times` must point to `len` readable floats, and `out` to `len` writable `CPathPropertiesValues`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn track_get_path_properties_values_batch(
+    track: *const Track,
+    times: *const f32,
+    len: usize,
+    ctx: *const BaseProviderContext,
+    out: *mut CPathPropertiesValues,
+) {
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("track_get_path_properties_values_batch", (), || {
+        let (Some(track), Some(ctx)) = (unsafe { track.as_ref() }, unsafe { ctx.as_ref() }) else {
+            return;
+        };
+        if times.is_null() || out.is_null() {
+            return;
+        }
+        let times = unsafe { std::slice::from_raw_parts(times, len) };
+        let out = unsafe { std::slice::from_raw_parts_mut(out, len) };
+        for (slot, &time) in out.iter_mut().zip(times) {
+            *slot = CPathPropertiesValues::from_map(&track.path_properties, time, ctx);
+        }
+    })
+}
+
+/// Interpolate standalone path-property maps (objects' own `animation`) in one call:
+/// `out[i]` receives the values of `maps[i]` at `times[i]`, and a null map yields empty values.
+///
+/// Does nothing if any array pointer or `ctx` is null.
+///
+/// # Safety
+/// - `maps` must point to `len` entries, each null or a valid pointer to a `PathPropertiesMap`.
+/// - `ctx` must be a valid pointer to a `BaseProviderContext`.
+/// - `times` must point to `len` readable floats, and `out` to `len` writable `CPathPropertiesValues`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn path_properties_maps_get_values_batch(
+    maps: *const *const PathPropertiesMap,
+    times: *const f32,
+    len: usize,
+    ctx: *const BaseProviderContext,
+    out: *mut CPathPropertiesValues,
+) {
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("path_properties_maps_get_values_batch", (), || {
+        let Some(ctx) = (unsafe { ctx.as_ref() }) else {
+            return;
+        };
+        if maps.is_null() || times.is_null() || out.is_null() {
+            return;
+        }
+        let maps = unsafe { std::slice::from_raw_parts(maps, len) };
+        let times = unsafe { std::slice::from_raw_parts(times, len) };
+        let out = unsafe { std::slice::from_raw_parts_mut(out, len) };
+        for ((slot, &map), &time) in out.iter_mut().zip(maps).zip(times) {
+            *slot = match unsafe { map.as_ref() } {
+                Some(map) => CPathPropertiesValues::from_map(map, time, ctx),
+                None => CPathPropertiesValues::default(),
+            };
+        }
+    })
 }
 
 // FFI functions for per-track game object modification callbacks

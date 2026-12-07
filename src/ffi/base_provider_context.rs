@@ -91,6 +91,41 @@ pub unsafe extern "C" fn base_provider_context_set_value(
     })
 }
 
+/// Set `len` base provider values in one call: `names[i]` is set to `values[i]`.
+/// Entries with a null or non-UTF-8 name, or a value of type `Unknown` (unset), are skipped.
+///
+/// Does nothing if `ctx`, `names` or `values` is null.
+///
+/// # Safety
+/// - `ctx` must be null or a valid pointer to a `BaseProviderContext`.
+/// - `names` must point to `len` entries, each null or a valid, NUL-terminated C string.
+/// - `values` must point to `len` readable `WrapBaseValue`s.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn base_provider_context_set_values(
+    ctx: *mut BaseProviderContext,
+    names: *const *const std::os::raw::c_char,
+    values: *const WrapBaseValue,
+    len: usize,
+) {
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("base_provider_context_set_values", (), || {
+        if ctx.is_null() || names.is_null() || values.is_null() {
+            return;
+        }
+        let ctx = unsafe { &mut *ctx };
+        let names = unsafe { std::slice::from_raw_parts(names, len) };
+        let values = unsafe { std::slice::from_raw_parts(values, len) };
+        for (&name, &value) in names.iter().zip(values) {
+            if name.is_null() || matches!(value.ty, WrapBaseValueType::Unknown) {
+                continue;
+            }
+            if let Ok(name) = unsafe { CStr::from_ptr(name) }.to_str() {
+                ctx.set_values(name, value.into());
+            }
+        }
+    })
+}
+
 /// Get a base provider value by name as a `WrapBaseValue`.
 /// The returned `WrapBaseValue` points into data owned by `ctx` (via slice pointer), callers must not free it.
 ///

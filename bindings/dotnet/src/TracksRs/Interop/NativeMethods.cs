@@ -80,6 +80,10 @@ namespace TracksRs.Interop
         [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
         internal static partial IntPtr tracks_rs_version();
 
+        [LibraryImport(LibraryName)]
+        [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+        internal static partial IntPtr tracks_rs_error_generation();
+
         // ---- base provider context ----------------------------------------
 
         [LibraryImport(LibraryName)]
@@ -113,6 +117,13 @@ namespace TracksRs.Interop
         [LibraryImport(LibraryName)]
         [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
         internal static partial void base_provider_context_update(IntPtr ctx, float delta);
+
+        // Unsafe: `names` and `values` must each point to `length` elements that stay valid
+        // for the call. The native side reads them and keeps neither pointer.
+        [LibraryImport(LibraryName)]
+        [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+        internal static unsafe partial void base_provider_context_set_values(
+            IntPtr ctx, IntPtr* names, NativeWrapBaseValue* values, UIntPtr length);
 
         // ---- coroutine manager --------------------------------------------
 
@@ -506,6 +517,13 @@ namespace TracksRs.Interop
         [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
         internal static partial IntPtr path_properties_map_get_by_name(IntPtr map, uint id);
 
+        // Unsafe: `maps`, `times` and `output` must each point to `length` elements that stay
+        // valid for the call. The native side reads the first two, writes `output` and keeps none.
+        [LibraryImport(LibraryName)]
+        [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+        internal static unsafe partial void path_properties_maps_get_values_batch(
+            IntPtr* maps, float* times, UIntPtr length, IntPtr context, NativeCPathPropertiesValues* output);
+
         [LibraryImport(LibraryName, StringMarshalling = StringMarshalling.Utf8)]
         [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
         internal static partial void track_register_path_property(
@@ -531,6 +549,20 @@ namespace TracksRs.Interop
         [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
         internal static partial NativeCPathPropertiesValues track_get_path_properties_values(
             IntPtr track, float time, IntPtr context);
+
+        // Unsafe: `tracks` and `output` must each point to `length` elements that stay valid
+        // for the call. The native side reads one, writes the other and keeps neither.
+        [LibraryImport(LibraryName)]
+        [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+        internal static unsafe partial void tracks_get_properties_values_batch(
+            IntPtr* tracks, UIntPtr length, NativeCPropertiesValues* output);
+
+        // Unsafe: `times` and `output` must each point to `length` elements that stay valid
+        // for the call. The native side reads one, writes the other and keeps neither.
+        [LibraryImport(LibraryName)]
+        [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+        internal static unsafe partial void track_get_path_properties_values_batch(
+            IntPtr track, float* times, UIntPtr length, IntPtr context, NativeCPathPropertiesValues* output);
 
         [LibraryImport(LibraryName)]
         [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.InteropServices;
 using System.Collections.Generic;
 using TracksRs.Interop;
 
@@ -234,60 +235,59 @@ namespace TracksRs
     }
 
     /// <summary>Snapshot of all value properties of a track.</summary>
-    public sealed class TrackValues
+    /// <remarks>
+    /// A struct over the native layout: reading one costs no allocation, and batch calls
+    /// write straight into an array of these. Each property is converted when read.
+    /// </remarks>
+    [StructLayout(LayoutKind.Sequential)]
+    public readonly struct TrackValues
     {
-        public TracksValue? Position { get; internal set; }
-        public TracksValue? OffsetPosition { get; internal set; }
-        public TracksValue? Rotation { get; internal set; }
-        public TracksValue? OffsetRotation { get; internal set; }
-        public TracksValue? Scale { get; internal set; }
-        public TracksValue? LocalRotation { get; internal set; }
-        public TracksValue? LocalPosition { get; internal set; }
-        public TracksValue? Dissolve { get; internal set; }
-        public TracksValue? DissolveArrow { get; internal set; }
-        public TracksValue? Time { get; internal set; }
-        public TracksValue? Cuttable { get; internal set; }
-        public TracksValue? Color { get; internal set; }
-        public TracksValue? Attentuation { get; internal set; }
-        public TracksValue? FogOffset { get; internal set; }
-        public TracksValue? HeightFogStartY { get; internal set; }
-        public TracksValue? HeightFogHeight { get; internal set; }
+        private readonly NativeCPropertiesValues _native;
+
+        internal TrackValues(in NativeCPropertiesValues native) { _native = native; }
+
+        public TracksVector3? Position => ValueOptions.FromVec3(_native.Position);
+        public TracksVector3? OffsetPosition => ValueOptions.FromVec3(_native.OffsetPosition);
+        public TracksQuaternion? Rotation => ValueOptions.FromQuat(_native.Rotation);
+        public TracksQuaternion? OffsetRotation => ValueOptions.FromQuat(_native.OffsetRotation);
+        public TracksVector3? Scale => ValueOptions.FromVec3(_native.Scale);
+        public TracksQuaternion? LocalRotation => ValueOptions.FromQuat(_native.LocalRotation);
+        public TracksVector3? LocalPosition => ValueOptions.FromVec3(_native.LocalPosition);
+        public float? Dissolve => ValueOptions.FromFloat(_native.Dissolve);
+        public float? DissolveArrow => ValueOptions.FromFloat(_native.DissolveArrow);
+        public float? Time => ValueOptions.FromFloat(_native.Time);
+        public float? Cuttable => ValueOptions.FromFloat(_native.Cuttable);
+        public TracksVector4? Color => ValueOptions.FromVec4(_native.Color);
+        public float? Attentuation => ValueOptions.FromFloat(_native.Attentuation);
+        public float? FogOffset => ValueOptions.FromFloat(_native.FogOffset);
+        public float? HeightFogStartY => ValueOptions.FromFloat(_native.HeightFogStartY);
+        public float? HeightFogHeight => ValueOptions.FromFloat(_native.HeightFogHeight);
     }
 
-    /// <summary>Interpolated snapshot of all path properties of a track.</summary>
-    public sealed class TrackPathValues
+    /// <summary>Interpolated snapshot of all path properties of a track or path-property map.</summary>
+    /// <remarks>
+    /// A struct over the native layout: reading one costs no allocation, and batch calls
+    /// write straight into an array of these. Each property is converted when read.
+    /// </remarks>
+    [StructLayout(LayoutKind.Sequential)]
+    public readonly struct TrackPathValues
     {
-        public TracksValue? Position { get; internal set; }
-        public TracksValue? OffsetPosition { get; internal set; }
-        public TracksValue? Rotation { get; internal set; }
-        public TracksValue? OffsetRotation { get; internal set; }
-        public TracksValue? Scale { get; internal set; }
-        public TracksValue? LocalRotation { get; internal set; }
-        public TracksValue? LocalPosition { get; internal set; }
-        /// <summary>Native ABI reports this as a float option.</summary>
-        public TracksValue? DefinitePosition { get; internal set; }
-        public TracksValue? Dissolve { get; internal set; }
-        public TracksValue? DissolveArrow { get; internal set; }
-        public TracksValue? Cuttable { get; internal set; }
-        public TracksValue? Color { get; internal set; }
-    }
+        private readonly NativeCPathPropertiesValues _native;
 
-    internal static class ValueOptions
-    {
-        internal static TracksValue? FromVec3(NativeVec3Option option) =>
-            option.HasValue == 0 ? null :
-            TracksValue.FromVector3(new TracksVector3(option.Value.X, option.Value.Y, option.Value.Z));
+        internal TrackPathValues(in NativeCPathPropertiesValues native) { _native = native; }
 
-        internal static TracksValue? FromQuat(NativeQuatOption option) =>
-            option.HasValue == 0 ? null :
-            TracksValue.FromQuaternion(new TracksQuaternion(option.Value.X, option.Value.Y, option.Value.Z, option.Value.W));
-
-        internal static TracksValue? FromVec4(NativeVec4Option option) =>
-            option.HasValue == 0 ? null :
-            TracksValue.FromVector4(new TracksVector4(option.Value.X, option.Value.Y, option.Value.Z, option.Value.W));
-
-        internal static TracksValue? FromFloat(NativeFloatOption option) =>
-            option.HasValue == 0 ? null : TracksValue.FromFloat(option.Value);
+        public TracksVector3? Position => ValueOptions.FromVec3(_native.Position);
+        public TracksVector3? OffsetPosition => ValueOptions.FromVec3(_native.OffsetPosition);
+        public TracksQuaternion? Rotation => ValueOptions.FromQuat(_native.Rotation);
+        public TracksQuaternion? OffsetRotation => ValueOptions.FromQuat(_native.OffsetRotation);
+        public TracksVector3? Scale => ValueOptions.FromVec3(_native.Scale);
+        public TracksQuaternion? LocalRotation => ValueOptions.FromQuat(_native.LocalRotation);
+        public TracksVector3? LocalPosition => ValueOptions.FromVec3(_native.LocalPosition);
+        public TracksVector3? DefinitePosition => ValueOptions.FromVec3(_native.DefinitePosition);
+        public float? Dissolve => ValueOptions.FromFloat(_native.Dissolve);
+        public float? DissolveArrow => ValueOptions.FromFloat(_native.DissolveArrow);
+        public float? Cuttable => ValueOptions.FromFloat(_native.Cuttable);
+        public TracksVector4? Color => ValueOptions.FromVec4(_native.Color);
     }
 
     /// <summary>
@@ -369,6 +369,80 @@ namespace TracksRs
             GC.KeepAlive(this);
             TracksRuntime.CheckError();
             return pointer == IntPtr.Zero ? null : new PathProperty(pointer, this, false);
+        }
+
+        /// <summary>Interpolate every built-in path property at <paramref name="time"/>.</summary>
+        public unsafe TrackPathValues GetValues(float time, BaseProviderContext context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+            var handle = Handle;
+            var result = default(TrackPathValues);
+            // Unsafe: a batch of one, pointing at locals that outlive the call.
+            // TrackPathValues wraps NativeCPathPropertiesValues alone, so the layouts match.
+            NativeMethods.path_properties_maps_get_values_batch(
+                &handle, &time, new UIntPtr(1), context.Handle, (NativeCPathPropertiesValues*)&result);
+            GC.KeepAlive(this);
+            GC.KeepAlive(context);
+            TracksRuntime.CheckError();
+            return result;
+        }
+
+        /// <summary>
+        /// Interpolate many maps (for example every visible object's own <c>animation</c>)
+        /// in one native call: <paramref name="results"/>[i] receives
+        /// <paramref name="maps"/>[i] at <paramref name="times"/>[i], for i below
+        /// <paramref name="count"/>.
+        /// </summary>
+        /// <remarks>
+        /// Null entries in <paramref name="maps"/> yield empty values. Native code writes
+        /// straight into <paramref name="results"/>; reuse the same array every frame and
+        /// nothing is allocated.
+        /// </remarks>
+        public static void GetValues(
+            PathPropertiesMap?[] maps,
+            float[] times,
+            TrackPathValues[] results,
+            int count,
+            BaseProviderContext context)
+        {
+            ArgumentNullException.ThrowIfNull(maps);
+            ArgumentNullException.ThrowIfNull(times);
+            ArgumentNullException.ThrowIfNull(results);
+            ArgumentNullException.ThrowIfNull(context);
+            BatchScratch.CheckRange(times, results, count);
+            if (count > maps.Length)
+            {
+                throw new ArgumentOutOfRangeException(nameof(count), "count exceeds the length of maps.");
+            }
+            if (count == 0)
+            {
+                return;
+            }
+
+            var pointers = BatchScratch.Pointers(count);
+            for (var i = 0; i < count; i++)
+            {
+                pointers[i] = maps[i]?.Handle ?? IntPtr.Zero;
+            }
+
+            unsafe
+            {
+                // `fixed` pins the arrays while native code reads and writes them. Each holds
+                // at least `count` elements, the length passed in; native code keeps no pointer.
+                // TrackPathValues wraps NativeCPathPropertiesValues alone, so the layouts match.
+                fixed (IntPtr* mapsPtr = pointers)
+                fixed (float* timesPtr = times)
+                fixed (TrackPathValues* outputPtr = results)
+                {
+                    NativeMethods.path_properties_maps_get_values_batch(
+                        mapsPtr, timesPtr, new UIntPtr((uint)count), context.Handle,
+                        (NativeCPathPropertiesValues*)outputPtr);
+                }
+            }
+            // The array references every map, so keeping it alive keeps their handles valid.
+            GC.KeepAlive(maps);
+            GC.KeepAlive(context);
+            TracksRuntime.CheckError();
         }
     }
 }

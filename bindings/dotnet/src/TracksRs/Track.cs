@@ -17,13 +17,20 @@ namespace TracksRs
     /// </summary>
     public sealed class Track : TracksNativeObject
     {
-        private readonly List<GameObjectCallbackRegistration> _callbacks =
-            new List<GameObjectCallbackRegistration>();
-
         /// <summary>Create a new track with the given name.</summary>
-        public Track(string name = "") : base(Create(name), true) { }
+        public Track(string name = "") : base(Create(name), true)
+        {
+            Scope = new TrackScope(this);
+        }
 
-        internal Track(IntPtr handle, TracksNativeObject? owner) : base(handle, false, owner) { }
+        /// <summary>A track borrowed from a holder, sharing the holder's scope for its key.</summary>
+        internal Track(IntPtr handle, TracksHolder holder, TrackScope scope) : base(handle, false, holder)
+        {
+            Scope = scope;
+        }
+
+        /// <summary>The managed game objects and callbacks of this track.</summary>
+        internal TrackScope Scope { get; }
 
         private static IntPtr Create(string name)
         {
@@ -36,7 +43,12 @@ namespace TracksRs
             return pointer;
         }
 
-        protected override void DestroyNative(IntPtr handle) => NativeMethods.track_destroy(handle);
+        protected override void DestroyNative(IntPtr handle)
+        {
+            NativeMethods.track_destroy(handle);
+            // The native objects and callbacks are gone; release what kept them reachable.
+            TrackRoots.Release(Scope);
+        }
 
         /// <summary>Name of the track. Used as the identity inside a <see cref="TracksHolder"/>.</summary>
         public string Name
@@ -57,10 +69,12 @@ namespace TracksRs
         }
 
         /// <summary>Reset the track to its default state (keeps the native pointer).</summary>
+        /// <remarks>Also removes every game object and game object callback.</remarks>
         public void Reset()
         {
             NativeMethods.track_reset(Handle);
             GC.KeepAlive(this);
+            TrackRoots.Clear(Scope);
             TracksRuntime.CheckError();
         }
 
@@ -82,39 +96,195 @@ namespace TracksRs
             TracksRuntime.CheckError();
         }
 
-        /// <summary>Snapshot of the raw game object pointers registered with this track.</summary>
-        public IntPtr[] GetGameObjects()
+        /// <summary>
+        /// Register a managed object, such as a Unity <c>Transform</c>, with this track.
+        /// Registering an object that is already on the track does nothing.
+        /// </summary>
+        /// <remarks>
+        /// The library keeps the object alive while it is on the track and releases it on
+        /// <see cref="UnregisterGameObject(object)"/>, <see cref="Reset"/>, or when the track is
+        /// destroyed. Read the objects back with <see cref="GetGameObjects{T}()"/>.
+        /// Don't mix managed objects and raw pointers on one track.
+        /// </remarks>
+        public void RegisterGameObject(object gameObject)
         {
-            var pointer = NativeMethods.track_get_game_objects(Handle, out var count);
+            ArgumentNullException.ThrowIfNull(gameObject);
+            var handle = Handle;
+            var pointer = TrackRoots.AddObject(Scope, gameObject);
+            if (pointer == IntPtr.Zero)
+            {
+                return; // already on this track
+            }
+
+            try
+            {
+                NativeMethods.track_register_game_object(handle, new NativeGameObject(pointer));
+                GC.KeepAlive(this);
+                TracksRuntime.CheckError();
+            }
+            catch
+            {
+                TrackRoots.RemoveObject(Scope, gameObject);
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Remove a managed object registered with <see cref="RegisterGameObject(object)"/>.
+        /// Does nothing if it is not on this track.
+        /// </summary>
+        public void UnregisterGameObject(object gameObject)
+        {
+            ArgumentNullException.ThrowIfNull(gameObject);
+            var handle = Handle;
+            var pointer = TrackRoots.FindObject(Scope, gameObject);
+            if (pointer == IntPtr.Zero)
+            {
+                return;
+            }
+
+            NativeMethods.track_unregister_game_object(handle, new NativeGameObject(pointer));
             GC.KeepAlive(this);
             TracksRuntime.CheckError();
+            // Only now that native code has dropped the pointer may its handle be freed.
+            TrackRoots.RemoveObject(Scope, gameObject);
+        }
 
-            var length = count.ToUInt64();
-            if (length == 0 || pointer == IntPtr.Zero)
-            {
-                return Array.Empty<IntPtr>();
-            }
-            if (length > int.MaxValue)
-            {
-                throw new TracksException($"Native game object array is too large ({length} elements).");
-            }
-
-            var result = new IntPtr[(int)length];
-            var stride = Marshal.SizeOf<NativeGameObject>();
-            for (var i = 0; i < result.Length; i++)
-            {
-                var item = Marshal.PtrToStructure<NativeGameObject>(pointer + (i * stride));
-                result[i] = item.Ptr;
-            }
+        /// <summary>The managed objects registered with this track.</summary>
+        /// <remarks>Allocates a new array; in per-frame code use <see cref="GetGameObjects{T}(ref T[])"/>.</remarks>
+        /// <exception cref="InvalidOperationException">The track has a raw pointer registered.</exception>
+        /// <exception cref="InvalidCastException">An object on the track is not a <typeparamref name="T"/>.</exception>
+        public T[] GetGameObjects<T>() where T : class
+        {
+            // Growing from empty allocates exactly the needed length.
+            var result = Array.Empty<T>();
+            GetGameObjects(ref result);
             return result;
         }
 
         /// <summary>
-        /// Subscribe to game object added/removed notifications. Dispose the
-        /// returned registration (or dispose the track) to unsubscribe.
-        /// Exceptions thrown by <paramref name="callback"/> are swallowed: they
-        /// must never unwind into native code.
+        /// Copy the managed objects registered with this track into <paramref name="buffer"/>
+        /// and return how many there are. The buffer is replaced with a larger one only when
+        /// it is too small, so passing the same buffer every frame allocates nothing once it
+        /// has grown. Entries past the returned count are left as they were.
         /// </summary>
+        /// <exception cref="InvalidOperationException">The track has a raw pointer registered.</exception>
+        /// <exception cref="InvalidCastException">An object on the track is not a <typeparamref name="T"/>.</exception>
+        public unsafe int GetGameObjects<T>(ref T[] buffer) where T : class
+        {
+            ArgumentNullException.ThrowIfNull(buffer);
+            var source = ReadGameObjects(out var size);
+            try
+            {
+                if (buffer.Length < size)
+                {
+                    buffer = new T[Math.Max(size, buffer.Length * 2)];
+                }
+                // Resolves straight from the native array; see ReadGameObjects for its lifetime.
+                TrackRoots.Resolve(Scope, source, size, buffer);
+            }
+            finally
+            {
+                GC.KeepAlive(this);
+            }
+            TracksRuntime.CheckError();
+            return size;
+        }
+
+        /// <summary>The raw game object pointers registered with this track.</summary>
+        /// <remarks>Allocates a new array; in per-frame code use <see cref="GetGameObjects(ref IntPtr[])"/>.</remarks>
+        public IntPtr[] GetGameObjects()
+        {
+            // Growing from empty allocates exactly the needed length.
+            var result = Array.Empty<IntPtr>();
+            GetGameObjects(ref result);
+            return result;
+        }
+
+        /// <summary>
+        /// Copy the game object pointers registered with this track into
+        /// <paramref name="buffer"/> and return how many there are. The buffer is replaced
+        /// with a larger one only when it is too small, so passing the same buffer every
+        /// frame allocates nothing once it has grown. Entries past the returned count are
+        /// left as they were.
+        /// </summary>
+        public unsafe int GetGameObjects(ref IntPtr[] buffer)
+        {
+            ArgumentNullException.ThrowIfNull(buffer);
+            var source = ReadGameObjects(out var size);
+            try
+            {
+                if (buffer.Length < size)
+                {
+                    buffer = new IntPtr[Math.Max(size, buffer.Length * 2)];
+                }
+                for (var i = 0; i < size; i++)
+                {
+                    buffer[i] = source[i].Ptr;
+                }
+            }
+            finally
+            {
+                GC.KeepAlive(this);
+            }
+            TracksRuntime.CheckError();
+            return size;
+        }
+
+        /// <summary>
+        /// The track's native game object array and its length (zero when empty).
+        /// </summary>
+        /// <remarks>
+        /// Unsafe: the array is owned by the native track and stays valid only until the
+        /// track's objects change or the track is destroyed. Callers must finish reading it
+        /// before anything else touches the track, and keep <c>this</c> alive until then.
+        /// </remarks>
+        private unsafe NativeGameObject* ReadGameObjects(out int size)
+        {
+            var pointer = NativeMethods.track_get_game_objects(Handle, out var count);
+            var length = count.ToUInt64();
+            if (length > int.MaxValue)
+            {
+                GC.KeepAlive(this);
+                throw new TracksException($"Native game object array is too large ({length} elements).");
+            }
+            size = pointer == IntPtr.Zero ? 0 : (int)length;
+            return (NativeGameObject*)pointer;
+        }
+
+        /// <summary>
+        /// Subscribe to managed game objects (see <see cref="RegisterGameObject(object)"/>)
+        /// being added to or removed from this track. Raw pointers and objects that are not a
+        /// <typeparamref name="T"/> are skipped.
+        /// </summary>
+        /// <remarks>
+        /// The subscription lasts until the returned registration is disposed or the track is
+        /// destroyed or reset; there is no need to keep the registration referenced.
+        /// Exceptions thrown by <paramref name="callback"/> are swallowed: they must never
+        /// unwind into native code.
+        /// </remarks>
+        public GameObjectCallbackRegistration RegisterGameObjectCallback<T>(Action<T, bool> callback) where T : class
+        {
+            ArgumentNullException.ThrowIfNull(callback);
+            var scope = Scope;
+            return RegisterGameObjectCallback((pointer, added) =>
+            {
+                if (TrackRoots.TryResolve(scope, pointer, out var gameObject) && gameObject is T typed)
+                {
+                    callback(typed, added);
+                }
+            });
+        }
+
+        /// <summary>
+        /// Subscribe to game object added/removed notifications, as raw pointers.
+        /// </summary>
+        /// <remarks>
+        /// The subscription lasts until the returned registration is disposed or the track is
+        /// destroyed or reset; there is no need to keep the registration referenced.
+        /// Exceptions thrown by <paramref name="callback"/> are swallowed: they must never
+        /// unwind into native code.
+        /// </remarks>
         public GameObjectCallbackRegistration RegisterGameObjectCallback(Action<IntPtr, bool> callback)
         {
             ArgumentNullException.ThrowIfNull(callback);
@@ -141,8 +311,11 @@ namespace TracksRs
                 throw new TracksException("Failed to register the game object callback.");
             }
 
-            var registration = new GameObjectCallbackRegistration(this, nativeCallback, nativeHandle);
-            _callbacks.Add(registration);
+            // Rooted by the registry until unsubscribed or the native track goes away, so the
+            // delegate cannot be collected while native code can still call it.
+            var scope = Scope;
+            var registration = new GameObjectCallbackRegistration(scope, nativeCallback, nativeHandle);
+            TrackRoots.AddCallback(scope, registration);
             return registration;
         }
 
@@ -212,31 +385,16 @@ namespace TracksRs
 
         // ---- value snapshots -----------------------------------------------
 
-        /// <summary>Copy the current values of every value property.</summary>
+        /// <summary>
+        /// Copy the current values of every value property. Use <see cref="TrackValuesBatch"/>
+        /// to read many tracks in one call.
+        /// </summary>
         public TrackValues GetValues()
         {
-            var values = NativeMethods.track_get_properties_values(Handle);
+            var native = NativeMethods.track_get_properties_values(Handle);
             GC.KeepAlive(this);
             TracksRuntime.CheckError();
-            return new TrackValues
-            {
-                Position = ValueOptions.FromVec3(values.Position),
-                OffsetPosition = ValueOptions.FromVec3(values.OffsetPosition),
-                Rotation = ValueOptions.FromQuat(values.Rotation),
-                OffsetRotation = ValueOptions.FromQuat(values.OffsetRotation),
-                Scale = ValueOptions.FromVec3(values.Scale),
-                LocalRotation = ValueOptions.FromQuat(values.LocalRotation),
-                LocalPosition = ValueOptions.FromVec3(values.LocalPosition),
-                Dissolve = ValueOptions.FromFloat(values.Dissolve),
-                DissolveArrow = ValueOptions.FromFloat(values.DissolveArrow),
-                Time = ValueOptions.FromFloat(values.Time),
-                Cuttable = ValueOptions.FromFloat(values.Cuttable),
-                Color = ValueOptions.FromVec4(values.Color),
-                Attentuation = ValueOptions.FromFloat(values.Attentuation),
-                FogOffset = ValueOptions.FromFloat(values.FogOffset),
-                HeightFogStartY = ValueOptions.FromFloat(values.HeightFogStartY),
-                HeightFogHeight = ValueOptions.FromFloat(values.HeightFogHeight),
-            };
+            return new TrackValues(native);
         }
 
         /// <summary>Interpolate every path property at <paramref name="time"/>.</summary>
@@ -244,50 +402,50 @@ namespace TracksRs
         {
             ArgumentNullException.ThrowIfNull(context);
 
-            var values = NativeMethods.track_get_path_properties_values(
+            var native = NativeMethods.track_get_path_properties_values(
                 Handle, time, context.DangerousHandle);
             GC.KeepAlive(this);
             GC.KeepAlive(context);
             TracksRuntime.CheckError();
-            return new TrackPathValues
-            {
-                Position = ValueOptions.FromVec3(values.Position),
-                OffsetPosition = ValueOptions.FromVec3(values.OffsetPosition),
-                Rotation = ValueOptions.FromQuat(values.Rotation),
-                OffsetRotation = ValueOptions.FromQuat(values.OffsetRotation),
-                Scale = ValueOptions.FromVec3(values.Scale),
-                LocalRotation = ValueOptions.FromQuat(values.LocalRotation),
-                LocalPosition = ValueOptions.FromVec3(values.LocalPosition),
-                // The C ABI exposes DefinitePosition as a FloatOption.
-                DefinitePosition = ValueOptions.FromFloat(values.DefinitePosition),
-                Dissolve = ValueOptions.FromFloat(values.Dissolve),
-                DissolveArrow = ValueOptions.FromFloat(values.DissolveArrow),
-                Cuttable = ValueOptions.FromFloat(values.Cuttable),
-                Color = ValueOptions.FromVec4(values.Color),
-            };
+            return new TrackPathValues(native);
         }
 
-        private void RemoveAllCallbacks()
+        /// <summary>
+        /// Interpolate every path property at many times in one native call, for example
+        /// once per visible object on this track: <paramref name="results"/>[i] receives the
+        /// values at <paramref name="times"/>[i], for i below <paramref name="count"/>.
+        /// </summary>
+        /// <remarks>
+        /// Native code writes straight into <paramref name="results"/>; reuse the same array
+        /// every frame and nothing is allocated.
+        /// </remarks>
+        public void GetPathValues(float[] times, TrackPathValues[] results, int count, BaseProviderContext context)
         {
-            // Iterate over a copy: each registration removes itself from the list.
-            foreach (var registration in _callbacks.ToArray())
+            ArgumentNullException.ThrowIfNull(times);
+            ArgumentNullException.ThrowIfNull(results);
+            ArgumentNullException.ThrowIfNull(context);
+            BatchScratch.CheckRange(times, results, count);
+            if (count == 0)
             {
-                registration.Dispose();
+                return;
             }
-        }
 
-        internal void ForgetCallback(GameObjectCallbackRegistration registration)
-        {
-            _callbacks.Remove(registration);
-        }
-
-        private protected override void Dispose(bool disposing)
-        {
-            if (disposing && !IsDisposed)
+            unsafe
             {
-                RemoveAllCallbacks();
+                // `fixed` pins both arrays while native code reads and writes them. Each holds
+                // at least `count` elements, the length passed in; native code keeps no pointer.
+                // TrackPathValues wraps NativeCPathPropertiesValues alone, so the layouts match.
+                fixed (float* timesPtr = times)
+                fixed (TrackPathValues* outputPtr = results)
+                {
+                    NativeMethods.track_get_path_properties_values_batch(
+                        Handle, timesPtr, new UIntPtr((uint)count), context.Handle,
+                        (NativeCPathPropertiesValues*)outputPtr);
+                }
             }
-            base.Dispose(disposing);
+            GC.KeepAlive(this);
+            GC.KeepAlive(context);
+            TracksRuntime.CheckError();
         }
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
@@ -295,48 +453,52 @@ namespace TracksRs
     }
 
     /// <summary>
-    /// Keeps a <see cref="Track.RegisterGameObjectCallback"/> subscription alive.
-    /// Dispose it to unsubscribe.
+    /// A game object callback subscription. Dispose it to unsubscribe. The library keeps
+    /// the subscription alive on its own; holding this object is only needed to unsubscribe.
     /// </summary>
     public sealed class GameObjectCallbackRegistration : IDisposable
     {
-        private Track? _track;
+        private TrackScope? _scope;
         private readonly Track.NativeGameObjectCallback _callback;
         private readonly IntPtr _nativeHandle;
 
         internal GameObjectCallbackRegistration(
-            Track track,
+            TrackScope scope,
             Track.NativeGameObjectCallback callback,
             IntPtr nativeHandle)
         {
-            _track = track;
+            _scope = scope;
             _callback = callback;
             _nativeHandle = nativeHandle;
         }
 
-        public bool IsDisposed => _track == null;
+        public bool IsDisposed => _scope == null;
 
         public void Dispose()
         {
-            var track = _track;
-            if (track == null)
+            var scope = _scope;
+            if (scope == null)
             {
                 return;
             }
-            _track = null;
+            _scope = null;
 
-            if (!TracksRuntime.IsShutdown && !track.IsDisposed)
+            // False if the native track was already destroyed or reset, taking the callback with it.
+            if (TrackRoots.RemoveCallback(scope, this) && !TracksRuntime.IsShutdown)
             {
-                NativeMethods.track_remove_game_object_callback(
-                    track.DangerousHandle, _nativeHandle);
-                GC.KeepAlive(track);
-                TracksRuntime.CheckError();
+                // Looked up now: a holder may have moved the track since the callback was added.
+                var track = scope.CurrentTrackPointer();
+                if (track != IntPtr.Zero)
+                {
+                    NativeMethods.track_remove_game_object_callback(track, _nativeHandle);
+                    GC.KeepAlive(scope.LifetimeOwner);
+                    TracksRuntime.CheckError();
+                }
             }
-
-            track.ForgetCallback(this);
-            GC.SuppressFinalize(this);
+            GC.KeepAlive(_callback);
         }
 
-        internal void Forget() => _track = null;
+        /// <summary>The native track and its callback are gone; nothing is left to remove.</summary>
+        internal void Forget() => _scope = null;
     }
 }
