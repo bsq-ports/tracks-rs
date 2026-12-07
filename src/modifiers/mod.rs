@@ -1,5 +1,4 @@
 pub mod basic_modifier;
-pub mod operation;
 
 pub mod base_modifier;
 pub mod quaternion_modifier;

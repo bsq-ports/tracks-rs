@@ -111,13 +111,13 @@ impl ValueProvider {
 pub fn deserialize_values(
     value: &[&JsonValue],
     context: &mut BaseProviderContext,
-) -> Vec<ValueProvider> {
-    let mut result = Vec::new();
+) -> SmallVec<[ValueProvider; 1]> {
+    let mut result = SmallVec::new();
     let mut start = 0;
 
     for (i, v) in value.iter().enumerate() {
         if let JsonValue::String(s) = v {
-            close_json(&mut result, value.to_vec(), start, i);
+            close_json(&mut result, value, start, i);
             start = i + 1;
 
             let base = context.get_value_provider(s);
@@ -125,12 +125,12 @@ pub fn deserialize_values(
         }
     }
 
-    close_json(&mut result, value.to_vec(), start, value.len());
+    close_json(&mut result, value, start, value.len());
     result
 }
 
 #[cfg(feature = "json")]
-fn close_json(result: &mut Vec<ValueProvider>, raw_values: Vec<&JsonValue>, open: usize, end: usize) {
+fn close_json(result: &mut SmallVec<[ValueProvider; 1]>, raw_values: &[&JsonValue], open: usize, end: usize) {
     use r#static::StaticValues;
 
     if end <= open {

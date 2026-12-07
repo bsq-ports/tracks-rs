@@ -453,6 +453,9 @@ impl PathPropertiesMap {
 
     /// Parses sn Animation into a PathPropertiesMap.
     /// Uses the caller's provided provider context.
+    /// `Animation` is an enum holding either:
+    /// an `AnimationV2` (with '_' prefixed names)
+    /// or `AnimationV3` (with more properties)
     ///
     /// Built-in properties (`offsetPosition`, `dissolve`, ...) get their type from the
     /// defaults. `type_of` only needs to list the other (custom) properties and their value

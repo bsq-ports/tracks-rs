@@ -2,7 +2,6 @@ use bs_mapping_data::animation::ModifierOperation;
 use super::ModifierLike;
 use super::{ModifierValues, shared_has_base_provider};
 use crate::base_provider_context::BaseProviderContext;
-use crate::modifiers::operation::ModifierOperationExt;
 use crate::providers::AbstractValueProvider;
 use crate::value_types::{MAX_COMPONENTS, ValueType};
 
@@ -59,6 +58,10 @@ impl<T: ValueType> BasicModifier<T> {
 impl<T: ValueType> ModifierLike<T> for BasicModifier<T> {
     const VALUE_COUNT: usize = T::VALUE_COUNT;
 
+    fn get_raw_point(&self) -> T {
+        self.values.as_static_values().copied().unwrap_or_default()
+    }
+
     fn get_modified_point(&self, context: &BaseProviderContext) -> T {
         let original_point = match &self.values {
             ModifierValues::Static(s) => *s,
@@ -76,16 +79,12 @@ impl<T: ValueType> ModifierLike<T> for BasicModifier<T> {
         })
     }
 
-    fn get_raw_point(&self) -> T {
-        self.values.as_static_values().copied().unwrap_or_default()
+    fn has_base_provider(&self) -> bool {
+        self.has_base_provider
     }
 
     fn get_operation(&self) -> ModifierOperation {
         self.operation
-    }
-
-    fn has_base_provider(&self) -> bool {
-        self.has_base_provider
     }
 }
 

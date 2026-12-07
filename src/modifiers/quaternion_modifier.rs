@@ -6,7 +6,6 @@ use crate::{base_provider_context::BaseProviderContext, quaternion_utils::Quater
 use glam::Vec3A;
 use glam::{Quat, Vec3};
 use smallvec::SmallVec;
-use crate::modifiers::operation::ModifierOperationExt;
 
 /// Representation of the quaternion modifier input values.
 ///
