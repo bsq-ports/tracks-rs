@@ -136,11 +136,34 @@ mod json {
             context: &mut BaseProviderContext,
             named_point_defs: &HashMap<String, JsonValue>,
         ) -> Result<Vec<EventData>, serde_json::Error> {
+            let raw = RawEvent::deserialize(event)?;
+            Self::from_raw(raw, bpm, tracks_holder, context, named_point_defs)
+        }
+
+        /// Like [`Self::deserialize`], but reads the event straight from JSON text.
+        pub fn from_json_str(
+            event: &str,
+            bpm: f32,
+            tracks_holder: &mut TracksHolder,
+            context: &mut BaseProviderContext,
+            named_point_defs: &HashMap<String, JsonValue>,
+        ) -> Result<Vec<EventData>, serde_json::Error> {
+            let raw: RawEvent = serde_json::from_str(event)?;
+            Self::from_raw(raw, bpm, tracks_holder, context, named_point_defs)
+        }
+
+        fn from_raw(
+            raw: RawEvent,
+            bpm: f32,
+            tracks_holder: &mut TracksHolder,
+            context: &mut BaseProviderContext,
+            named_point_defs: &HashMap<String, JsonValue>,
+        ) -> Result<Vec<EventData>, serde_json::Error> {
             let RawEvent {
                 b: bpm_time,
                 t: e_type,
                 d: data,
-            } = RawEvent::deserialize(event)?;
+            } = raw;
 
             let is_path = match e_type.as_str() {
                 ANIMATE_TRACK => false,

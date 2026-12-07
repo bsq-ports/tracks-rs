@@ -43,7 +43,12 @@ impl From<CEventId> for EventId {
 /// The caller is responsible for freeing the memory using `destroy_timeline_coroutine_manager`.
 #[unsafe(no_mangle)]
 pub extern "C" fn create_timeline_coroutine_manager() -> *mut TimelineCoroutineManager {
-    Box::into_raw(Box::new(TimelineCoroutineManager::new()))
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch(
+        "create_timeline_coroutine_manager",
+        std::ptr::null_mut(),
+        || Box::into_raw(Box::new(TimelineCoroutineManager::new())),
+    )
 }
 
 /// Destroys a `TimelineCoroutineManager` instance, freeing its memory.
@@ -55,12 +60,15 @@ pub extern "C" fn create_timeline_coroutine_manager() -> *mut TimelineCoroutineM
 pub unsafe extern "C" fn destroy_timeline_coroutine_manager(
     manager: *mut TimelineCoroutineManager,
 ) {
-    if manager.is_null() {
-        return;
-    }
-    unsafe {
-        let _ = Box::from_raw(manager);
-    }
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("destroy_timeline_coroutine_manager", (), || {
+        if manager.is_null() {
+            return;
+        }
+        unsafe {
+            let _ = Box::from_raw(manager);
+        }
+    })
 }
 
 /// Adds an event to the timeline and returns its id, to remove it with `timeline_remove_event`.
@@ -77,11 +85,14 @@ pub unsafe extern "C" fn timeline_add_event(
     bpm: f32,
     event_data: *const EventData,
 ) -> CEventId {
-    if manager.is_null() || event_data.is_null() {
-        return CEventId::invalid();
-    }
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("timeline_add_event", CEventId::invalid(), || {
+        if manager.is_null() || event_data.is_null() {
+            return CEventId::invalid();
+        }
 
-    unsafe { (*manager).add_event(bpm, (*event_data).clone()).into() }
+        unsafe { (*manager).add_event(bpm, (*event_data).clone()).into() }
+    })
 }
 
 /// Removes the event with `id`, as returned by `timeline_add_event`.
@@ -94,11 +105,14 @@ pub unsafe extern "C" fn timeline_remove_event(
     manager: *mut TimelineCoroutineManager,
     id: CEventId,
 ) -> bool {
-    if manager.is_null() {
-        return false;
-    }
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("timeline_remove_event", false, || {
+        if manager.is_null() {
+            return false;
+        }
 
-    unsafe { (*manager).remove_event(id.into()) }
+        unsafe { (*manager).remove_event(id.into()) }
+    })
 }
 
 /// Removes every event on every property of `track_key` that starts in `start_song_time..=end_song_time`.
@@ -113,17 +127,20 @@ pub unsafe extern "C" fn timeline_remove_events_between(
     start_song_time: f32,
     end_song_time: f32,
 ) -> u32 {
-    if manager.is_null() {
-        return 0;
-    }
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("timeline_remove_events_between", 0u32, || {
+        if manager.is_null() {
+            return 0;
+        }
 
-    unsafe {
-        (*manager).remove_events_between(
-            track_key.into(),
-            start_song_time.into(),
-            end_song_time.into(),
-        ) as u32
-    }
+        unsafe {
+            (*manager).remove_events_between(
+                track_key.into(),
+                start_song_time.into(),
+                end_song_time.into(),
+            ) as u32
+        }
+    })
 }
 
 /// Removes every event. Properties stay as they are until something else writes them.
@@ -132,11 +149,14 @@ pub unsafe extern "C" fn timeline_remove_events_between(
 /// - `manager` must be a valid pointer to a `TimelineCoroutineManager`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn timeline_clear(manager: *mut TimelineCoroutineManager) {
-    if manager.is_null() {
-        return;
-    }
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("timeline_clear", (), || {
+        if manager.is_null() {
+            return;
+        }
 
-    unsafe { (*manager).clear() }
+        unsafe { (*manager).clear() }
+    })
 }
 
 /// Writes the state at `song_time` into every property that has events.
@@ -153,13 +173,16 @@ pub unsafe extern "C" fn timeline_apply(
     context: *const BaseProviderContext,
     tracks_holder: *mut TracksHolder,
 ) {
-    if manager.is_null() || context.is_null() || tracks_holder.is_null() {
-        return;
-    }
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("timeline_apply", (), || {
+        if manager.is_null() || context.is_null() || tracks_holder.is_null() {
+            return;
+        }
 
-    unsafe {
-        (*manager).apply(song_time.into(), &*context, &mut *tracks_holder);
-    }
+        unsafe {
+            (*manager).apply(song_time.into(), &*context, &mut *tracks_holder);
+        }
+    })
 }
 
 /// The blend state of a path property at a song time. See `timeline_path_blend`.
@@ -192,19 +215,22 @@ pub unsafe extern "C" fn timeline_value_at(
     property: *const CEventType,
     context: *const BaseProviderContext,
 ) -> CValueNullable {
-    if manager.is_null() || property.is_null() || context.is_null() {
-        return CValueNullable::default();
-    }
-
-    unsafe {
-        let EventType::AnimateTrack(handle) = c_event_type_to_rust(&*property) else {
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("timeline_value_at", unsafe { std::mem::zeroed() }, || {
+        if manager.is_null() || property.is_null() || context.is_null() {
             return CValueNullable::default();
-        };
+        }
 
-        (*manager)
-            .value_at(song_time.into(), track_key.into(), &handle, &*context)
-            .into()
-    }
+        unsafe {
+            let EventType::AnimateTrack(handle) = c_event_type_to_rust(&*property) else {
+                return CValueNullable::default();
+            };
+
+            (*manager)
+                .value_at(song_time.into(), track_key.into(), &handle, &*context)
+                .into()
+        }
+    })
 }
 
 /// Samples a path property at `song_time` (the state of the blend) at the object's lifetime `path_time`.
@@ -224,20 +250,28 @@ pub unsafe extern "C" fn timeline_path_interpolate(
     path_time: f32,
     context: *const BaseProviderContext,
 ) -> CValueNullable {
-    if manager.is_null() || property.is_null() || context.is_null() {
-        return CValueNullable::default();
-    }
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch(
+        "timeline_path_interpolate",
+        unsafe { std::mem::zeroed() },
+        || {
+            if manager.is_null() || property.is_null() || context.is_null() {
+                return CValueNullable::default();
+            }
 
-    unsafe {
-        let EventType::AssignPathAnimation(handle) = c_event_type_to_rust(&*property) else {
-            return CValueNullable::default();
-        };
+            unsafe {
+                let EventType::AssignPathAnimation(handle) = c_event_type_to_rust(&*property)
+                else {
+                    return CValueNullable::default();
+                };
 
-        (*manager)
-            .path_at(song_time.into(), track_key.into(), &handle)
-            .and_then(|snapshot| snapshot.interpolate(path_time, &*context))
-            .into()
-    }
+                (*manager)
+                    .path_at(song_time.into(), track_key.into(), &handle)
+                    .and_then(|snapshot| snapshot.interpolate(path_time, &*context))
+                    .into()
+            }
+        },
+    )
 }
 
 /// Blend state of a path property at `song_time`. `exists` is false if no event ever targets
@@ -253,23 +287,26 @@ pub unsafe extern "C" fn timeline_path_blend(
     track_key: TrackKeyFFI,
     property: *const CEventType,
 ) -> CPathBlend {
-    if manager.is_null() || property.is_null() {
-        return CPathBlend::default();
-    }
-
-    unsafe {
-        let EventType::AssignPathAnimation(handle) = c_event_type_to_rust(&*property) else {
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("timeline_path_blend", unsafe { std::mem::zeroed() }, || {
+        if manager.is_null() || property.is_null() {
             return CPathBlend::default();
-        };
-
-        match (*manager).path_at(song_time.into(), track_key.into(), &handle) {
-            Some(snapshot) => CPathBlend {
-                exists: true,
-                has_prev_point: snapshot.prev_point.is_some(),
-                has_point: snapshot.point.is_some(),
-                interpolate_time: snapshot.interpolate_time,
-            },
-            None => CPathBlend::default(),
         }
-    }
+
+        unsafe {
+            let EventType::AssignPathAnimation(handle) = c_event_type_to_rust(&*property) else {
+                return CPathBlend::default();
+            };
+
+            match (*manager).path_at(song_time.into(), track_key.into(), &handle) {
+                Some(snapshot) => CPathBlend {
+                    exists: true,
+                    has_prev_point: snapshot.prev_point.is_some(),
+                    has_point: snapshot.point.is_some(),
+                    interpolate_time: snapshot.interpolate_time,
+                },
+                None => CPathBlend::default(),
+            }
+        }
+    })
 }

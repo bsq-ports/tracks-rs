@@ -117,6 +117,22 @@ where
         )
     }
 
+    /// Parses JSON text into a PointDefinition. See [`Self::parse`] for the accepted shapes.
+    ///
+    /// Errors on invalid JSON and on anything but a non-empty array.
+    #[cfg(feature = "json")]
+    fn parse_json_str(text: &str, context: &mut BaseProviderContext) -> Result<Self, String>
+    where
+        Self: Sized,
+    {
+        let value: JsonValue =
+            serde_json::from_str(text).map_err(|error| format!("invalid JSON: {error}"))?;
+        if value.as_array().is_none_or(Vec::is_empty) {
+            return Err("point definition must be a non-empty array".to_owned());
+        }
+        Ok(Self::parse(value, context))
+    }
+
     /// Parses a JSON value into a PointDefinition.
     ///
     /// Accepted input shapes (compat with Heck spec):

@@ -1,9 +1,8 @@
+use std::ffi::c_char;
+
 use crate::{
     base_provider_context::BaseProviderContext,
-    ffi::{
-        json::{self, FFIJsonValue},
-        types::WrapVec3,
-    },
+    ffi::{json, types::WrapVec3},
     point_definition::{PointDefinitionLike, vector3_point_definition::Vector3PointDefinition},
 };
 
@@ -13,25 +12,38 @@ pub struct Vector3InterpolationResult {
     pub is_last: bool,
 }
 
-/// VECTOR3 POINT DEFINITION
+/// Parse a Vector3 point definition from a NUL-terminated UTF-8 JSON document.
 ///
 /// # Safety
-/// - `json` may be null; if non-null it must point to a valid `FFIJsonValue`.
+/// - `json` must be a valid, NUL-terminated UTF-8 C string.
 /// - `context` must be a valid pointer to a `BaseProviderContext`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn tracks_make_vector3_point_definition(
-    json: *const FFIJsonValue,
+pub unsafe extern "C" fn tracks_make_vector3_point_definition_from_json(
+    json: *const c_char,
     context: *mut BaseProviderContext,
 ) -> *const Vector3PointDefinition {
-    let value = unsafe { json::convert_json_value_to_serde(json) };
-    let point_definition = Box::new(Vector3PointDefinition::parse(value, unsafe {
-        &mut *context
-    }));
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch(
+        "tracks_make_vector3_point_definition_from_json",
+        std::ptr::null(),
+        || {
+            if context.is_null() {
+                return std::ptr::null();
+            }
 
-    (Box::leak(point_definition)) as _
+            let parsed = unsafe { json::str_arg(json, "json") }.and_then(|text| {
+                Vector3PointDefinition::parse_json_str(text, unsafe { &mut *context })
+            });
+            match parsed {
+                Ok(point_definition) => Box::into_raw(Box::new(point_definition)) as _,
+                Err(message) => {
+                    crate::ffi::guard::set_last_error(message);
+                    std::ptr::null()
+                }
+            }
+        },
+    )
 }
-
-/// Interpolate a Vector3 point definition at `time`.
 ///
 /// # Safety
 /// - `point_definition` must be a valid pointer to a `Vector3PointDefinition`.
@@ -42,16 +54,26 @@ pub unsafe extern "C" fn tracks_interpolate_vector3(
     time: f32,
     context: *mut BaseProviderContext,
 ) -> Vector3InterpolationResult {
-    let point_definition = unsafe { &*point_definition };
-    let (value, is_last) = point_definition.interpolate(time, unsafe { &*context });
-    Vector3InterpolationResult {
-        value: WrapVec3 {
-            x: value.x,
-            y: value.y,
-            z: value.z,
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch(
+        "tracks_interpolate_vector3",
+        unsafe { std::mem::zeroed() },
+        || {
+            if point_definition.is_null() || context.is_null() {
+                return unsafe { std::mem::zeroed() };
+            }
+            let point_definition = unsafe { &*point_definition };
+            let (value, is_last) = point_definition.interpolate(time, unsafe { &*context });
+            Vector3InterpolationResult {
+                value: WrapVec3 {
+                    x: value.x,
+                    y: value.y,
+                    z: value.z,
+                },
+                is_last,
+            }
         },
-        is_last,
-    }
+    )
 }
 
 /// # Safety
@@ -60,8 +82,14 @@ pub unsafe extern "C" fn tracks_interpolate_vector3(
 pub unsafe extern "C" fn tracks_vector3_count(
     point_definition: *const Vector3PointDefinition,
 ) -> usize {
-    let point_definition = unsafe { &*point_definition };
-    point_definition.get_count()
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("tracks_vector3_count", 0usize, || {
+        if point_definition.is_null() {
+            return 0usize;
+        }
+        let point_definition = unsafe { &*point_definition };
+        point_definition.get_count()
+    })
 }
 
 /// # Safety
@@ -70,8 +98,14 @@ pub unsafe extern "C" fn tracks_vector3_count(
 pub unsafe extern "C" fn tracks_vector3_has_base_provider(
     point_definition: *const Vector3PointDefinition,
 ) -> bool {
-    let point_definition = unsafe { &*point_definition };
-    point_definition.has_base_provider()
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("tracks_vector3_has_base_provider", false, || {
+        if point_definition.is_null() {
+            return false;
+        }
+        let point_definition = unsafe { &*point_definition };
+        point_definition.has_base_provider()
+    })
 }
 
 /// Interpolates a Vector3 point definition at each of `len` times, writing the values to `out`.
@@ -89,5 +123,29 @@ pub unsafe extern "C" fn tracks_interpolate_vector3_batch(
     len: usize,
     context: *const BaseProviderContext,
 ) {
-    unsafe { super::interpolate_batch(point_definition, times, out, len, context) }
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("tracks_interpolate_vector3_batch", (), || unsafe {
+        super::interpolate_batch(point_definition, times, out, len, context)
+    })
+}
+
+/// Frees a point definition returned by the matching constructor.
+///
+/// # Safety
+/// - `point_definition` must be null or a pointer returned by the matching
+///   `tracks_make_*_point_definition` function and not already freed.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tracks_free_vector3_point_definition(
+    point_definition: *mut Vector3PointDefinition,
+) {
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("tracks_free_vector3_point_definition", (), || {
+        if point_definition.is_null() {
+            return;
+        }
+
+        unsafe {
+            drop(Box::from_raw(point_definition));
+        }
+    })
 }
