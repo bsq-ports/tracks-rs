@@ -158,7 +158,7 @@ where
             let mut easing = None;
             let mut spline = None;
             let mut modifiers: Option<Vec<Self::Modifier>> = None;
-            let mut flags: SmallVec<[PointFlag; 1]> = SmallVec::new();
+            let mut flags: SmallVec<[PointFlag; 4]> = SmallVec::new();
             let mut vals: Option<SmallVec<[ValueProvider; 1]>> = None;
 
             // Group the values and flags. (Assuming each raw_point has a structure similar to the C++ JSON)
