@@ -2,670 +2,669 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 
-namespace TracksRs.SmokeTests
+namespace TracksRs.SmokeTests;
+
+internal static class Program
 {
-    internal static class Program
+    private static int _failures;
+
+    private static void Main()
     {
-        private static int _failures;
+        Run("runtime version", RuntimeVersion);
+        Run("invalid point definition json", InvalidPointDefinitionJson);
+        Run("event from json", EventFromJsonTest);
+        Run("path properties map from json", PathPropertiesMapTest);
+        Run("base provider context", BaseProviderContextTest);
+        Run("float point definition", FloatPointDefinitionTest);
+        Run("vector3 point definition", Vector3PointDefinitionTest);
+        Run("quaternion point definition", QuaternionPointDefinitionTest);
+        Run("float batch interpolation", FloatBatchTest);
+        Run("path property", PathPropertyTest);
+        Run("track name", TrackNameTest);
+        Run("game object callback", GameObjectCallbackTest);
+        Run("tracks holder", TracksHolderTest);
+        Run("panic is caught (duplicate track)", PanicIsCaught);
+        Run("timeline event lifecycle", TimelineEventTest);
+        Run("base provider panic is caught", BaseProviderPanicTest);
+        Run("track values batch", TrackValuesBatchTest);
+        Run("path values batches", PathValuesBatchTest);
+        Run("base value batch", BaseValueBatchTest);
+        Run("error on another thread does not leak", OtherThreadErrorTest);
+        Run("game objects into a reused buffer", GameObjectBufferTest);
+        Run("managed game objects are kept alive by the library", ManagedGameObjectTest);
+        Run("callbacks survive without caller references", CallbackRootingTest);
+        Run("destroying tracks releases game objects", GameObjectReleaseTest);
+        Run("game objects survive the holder moving its tracks", HolderGrowthTest);
 
-        private static void Main()
+        if (_failures == 0)
         {
-            Run("runtime version", RuntimeVersion);
-            Run("invalid point definition json", InvalidPointDefinitionJson);
-            Run("event from json", EventFromJsonTest);
-            Run("path properties map from json", PathPropertiesMapTest);
-            Run("base provider context", BaseProviderContextTest);
-            Run("float point definition", FloatPointDefinitionTest);
-            Run("vector3 point definition", Vector3PointDefinitionTest);
-            Run("quaternion point definition", QuaternionPointDefinitionTest);
-            Run("float batch interpolation", FloatBatchTest);
-            Run("path property", PathPropertyTest);
-            Run("track name", TrackNameTest);
-            Run("game object callback", GameObjectCallbackTest);
-            Run("tracks holder", TracksHolderTest);
-            Run("panic is caught (duplicate track)", PanicIsCaught);
-            Run("timeline event lifecycle", TimelineEventTest);
-            Run("base provider panic is caught", BaseProviderPanicTest);
-            Run("track values batch", TrackValuesBatchTest);
-            Run("path values batches", PathValuesBatchTest);
-            Run("base value batch", BaseValueBatchTest);
-            Run("error on another thread does not leak", OtherThreadErrorTest);
-            Run("game objects into a reused buffer", GameObjectBufferTest);
-            Run("managed game objects are kept alive by the library", ManagedGameObjectTest);
-            Run("callbacks survive without caller references", CallbackRootingTest);
-            Run("destroying tracks releases game objects", GameObjectReleaseTest);
-            Run("game objects survive the holder moving its tracks", HolderGrowthTest);
-
-            if (_failures == 0)
-            {
-                Console.WriteLine();
-                Console.WriteLine("All smoke tests passed.");
-                return;
-            }
-
             Console.WriteLine();
-            Console.WriteLine($"{_failures} smoke test(s) failed.");
-            Environment.ExitCode = 1;
+            Console.WriteLine("All smoke tests passed.");
+            return;
         }
 
-        private static void RuntimeVersion()
+        Console.WriteLine();
+        Console.WriteLine($"{_failures} smoke test(s) failed.");
+        Environment.ExitCode = 1;
+    }
+
+    private static void RuntimeVersion()
+    {
+        Check(TracksRuntime.Version.Length > 0, "version is not empty");
+        Check(TracksRuntime.Version == "0.2.0", $"version is {TracksRuntime.Version}");
+    }
+
+    private static void InvalidPointDefinitionJson()
+    {
+        using var context = new BaseProviderContext();
+        CheckThrows<TracksException>(() => FloatPointDefinition.Parse("[[0, 0],", context), "malformed json rejected");
+        CheckThrows<TracksException>(() => FloatPointDefinition.Parse("[]", context), "empty array rejected");
+        CheckThrows<TracksException>(() => Vector3PointDefinition.Parse("{\"x\": 1}", context), "object rejected");
+    }
+
+    private static void EventFromJsonTest()
+    {
+        using var context = new BaseProviderContext();
+        using var holder = new TracksHolder();
+        var key = holder.AddTrack(new Track("json"));
+
+        var events = EventData.FromJson(
+            "{\"b\": 1, \"t\": \"AnimateTrack\", \"d\": {\"track\": \"json\", \"duration\": 1, \"time\": \"Ramp\"}}",
+            60f, holder, context, "{\"Ramp\": [[0, 0], [1, 1]]}");
+        try
         {
-            Check(TracksRuntime.Version.Length > 0, "version is not empty");
-            Check(TracksRuntime.Version == "0.2.0", $"version is {TracksRuntime.Version}");
-        }
-
-        private static void InvalidPointDefinitionJson()
-        {
-            using var context = new BaseProviderContext();
-            CheckThrows<TracksException>(() => FloatPointDefinition.Parse("[[0, 0],", context), "malformed json rejected");
-            CheckThrows<TracksException>(() => FloatPointDefinition.Parse("[]", context), "empty array rejected");
-            CheckThrows<TracksException>(() => Vector3PointDefinition.Parse("{\"x\": 1}", context), "object rejected");
-        }
-
-        private static void EventFromJsonTest()
-        {
-            using var context = new BaseProviderContext();
-            using var holder = new TracksHolder();
-            var key = holder.AddTrack(new Track("json"));
-
-            var events = EventData.FromJson(
-                "{\"b\": 1, \"t\": \"AnimateTrack\", \"d\": {\"track\": \"json\", \"duration\": 1, \"time\": \"Ramp\"}}",
-                60f, holder, context, "{\"Ramp\": [[0, 0], [1, 1]]}");
-            try
-            {
-                Check(events.Length == 1, $"event count is {events.Length}");
-
-                using var timeline = new TimelineCoroutineManager();
-                var id = timeline.AddEvent(60f, events[0]);
-                Check(id.TrackKey == key, "parsed event belongs to the track");
-
-                // Beat 1 at 60 bpm starts at 1s and lasts 1s.
-                timeline.Apply(1.5f, context, holder);
-                var value = holder.GetTrack(key).GetValues().Time;
-                Check(value.HasValue && Math.Abs(value.Value - 0.5f) < 1e-6f, $"applied value is {value}");
-            }
-            finally
-            {
-                foreach (var e in events) e.Dispose();
-            }
-
-            CheckThrows<TracksException>(
-                () => EventData.FromJson(
-                    "{\"b\": 0, \"t\": \"AnimateTrack\", \"d\": {\"track\": \"missing\", \"time\": [[0, 0]]}}",
-                    60f, holder, context),
-                "missing track rejected");
-        }
-
-        private static void PathPropertiesMapTest()
-        {
-            using var context = new BaseProviderContext();
-            using var map = PathPropertiesMap.Parse(
-                "{\"offsetPosition\": \"Up\", \"myCustom\": [[0, 0], [5, 1]], \"dissolve\": null}",
-                context,
-                "{\"Up\": [[0, 0, 0, 0], [0, 10, 0, 1]]}",
-                new Dictionary<string, TracksValueType> { ["myCustom"] = TracksValueType.Float });
-
-            var offset = map.GetPathProperty(PropertyNames.OffsetPosition)!.Interpolate(0.5f, context);
-            Check(offset.HasValue && offset.Value.AsVector3() == new TracksVector3(0f, 5f, 0f), $"offset is {offset}");
-            Check(map.GetPathProperty("offsetPosition") != null, "built-in by string id");
-            Check(map.GetPathProperty(PropertyNames.Dissolve)!.Interpolate(0.5f, context) == null, "null value skipped");
-
-            var custom = map.GetPathProperty("myCustom")!.Interpolate(0.5f, context);
-            Check(custom.HasValue && Math.Abs(custom.Value.AsFloat() - 2.5f) < 1e-6f, $"custom is {custom}");
-            Check(map.GetPathProperty("nope") == null, "unknown id is null");
-
-            CheckThrows<TracksException>(
-                () => PathPropertiesMap.Parse("{\"myCustom\": [[0, 0]]}", context),
-                "unregistered custom property rejected");
-        }
-
-        private static void BaseProviderContextTest()
-        {
-            using var context = new BaseProviderContext();
-            context.SetFloat("baseCombo", 0.42f);
-            var value = context.GetValue("baseCombo");
-            Check(value.IsFloat, "baseCombo is a float");
-            Check(Math.Abs(value.AsFloat() - 0.42f) < 1e-6f, "baseCombo round-trips");
-            Check(context.TryGetValue("baseSongTime", out var songTime), "baseSongTime exists");
-            Check(songTime.IsFloat, "baseSongTime is a float");
-
-            context.SetVector3("baseHeadPosition", new TracksVector3(1f, 2f, 3f));
-            Check(context.GetType("baseHeadPosition") == TracksValueType.Vector3, "baseHeadPosition type");
-            var head = context.GetValue("baseHeadPosition").AsVector3();
-            Check(head == new TracksVector3(1f, 2f, 3f), "baseHeadPosition round-trips");
-
-            var flattened = context.GetValues("baseHeadPosition");
-            Check(flattened.Length == 3, $"flattened vector3 has {flattened.Length} components");
-            Check(flattened[2] == 3f, $"flattened vector3 data is [{string.Join(", ", flattened)}]");
-        }
-
-        private static void FloatPointDefinitionTest()
-        {
-            using var context = new BaseProviderContext();
-            using var definition = FloatPointDefinition.Parse("[[0.0, 0.0], [1.0, 1.0]]", context);
-
-            Check(definition.ValueType == TracksValueType.Float, "value type is float");
-            Check(definition.Count == 2, $"count is {definition.Count}");
-            Check(!definition.HasBaseProvider, "no base provider");
-            var result = definition.InterpolateResult(0.5f, context);
-            Check(Math.Abs(result.Value - 0.5f) < 1e-6f, $"midpoint is {result.Value}");
-
-            context.SetFloat("baseCombo", 0.75f);
-            using var providerDefinition = FloatPointDefinition.Parse("[[\"baseCombo\", 0.0]]", context);
-            Check(providerDefinition.HasBaseProvider, "base provider detected");
-            var providerValue = providerDefinition.Interpolate(0f, context).AsFloat();
-            Check(Math.Abs(providerValue - 0.75f) < 1e-6f, $"base provider value is {providerValue}");
-        }
-
-        private static void Vector3PointDefinitionTest()
-        {
-            using var context = new BaseProviderContext();
-            using var definition = Vector3PointDefinition.Parse("[[0.0, 0.0, 0.0, 0.0], [1.0, 2.0, 3.0, 1.0]]", context);
-            Check(definition.Count == 2, "vector3 count");
-            var value = definition.Interpolate(0.5f, context).AsVector3();
-            Check(value == new TracksVector3(0.5f, 1f, 1.5f), $"vector3 midpoint is {value}");
-        }
-
-        private static void QuaternionPointDefinitionTest()
-        {
-            using var context = new BaseProviderContext();
-            using var definition = QuaternionPointDefinition.Parse("[[0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 1.0]]", context);
-            Check(definition.Count == 2, "quaternion count");
-            var value = definition.Interpolate(0.5f, context).AsQuaternion();
-            Check(value == TracksQuaternion.Identity, $"quaternion midpoint is {value}");
-        }
-
-        private static void FloatBatchTest()
-        {
-            using var context = new BaseProviderContext();
-            using var definition = FloatPointDefinition.Parse("[[0.0, 0.0], [1.0, 1.0]]", context);
-            var samples = definition.InterpolateBatch(new[] { 0f, 0.25f, 0.5f, 1f }, context);
-            Check(samples.Length == 4, "batch length");
-            Check(Math.Abs(samples[1] - 0.25f) < 1e-6f, $"batch[1] is {samples[1]}");
-            Check(Math.Abs(samples[2] - 0.5f) < 1e-6f, $"batch[2] is {samples[2]}");
-        }
-
-        private static void PathPropertyTest()
-        {
-            using var context = new BaseProviderContext();
-            using var path = new PathProperty(TracksValueType.Float);
-            using (var definition = BasePointDefinition.Parse("[[0.0, 0.0], [1.0, 1.0]]", TracksValueType.Float, context))
-            {
-                path.Init(definition);
-            }
-
-            Check(path.Type == TracksValueType.Float, "path type is float");
-            Check(path.TryInterpolate(0.5f, context, out var value), "path has a value");
-            Check(Math.Abs(value.AsFloat() - 0.5f) < 1e-6f, $"path midpoint is {value}");
-
-            path.Time = 0.25f;
-            Check(Math.Abs(path.Time - 0.25f) < 1e-6f, "path blend time round-trips");
-
-            var batch = path.InterpolateBatch(new[] { 0f, 0.5f, 1f }, context);
-            Check(batch.Length == 3, "path batch length");
-            Check(batch[1]!.Value.AsFloat() is var mid && Math.Abs(mid - 0.5f) < 1e-6f, "path batch midpoint");
-        }
-
-        private static void TrackNameTest()
-        {
-            using var track = new Track("hello");
-            Check(track.Name == "hello", $"name is {track.Name}");
-            track.Name = "world";
-            Check(track.Name == "world", "name update");
-            track.Reset();
-            Check(track.Name == "world", "reset keeps name");
-        }
-
-        private static void GameObjectCallbackTest()
-        {
-            using var track = new Track("callbacks");
-            var events = new List<(IntPtr Ptr, bool Added)>();
-            using var registration = track.RegisterGameObjectCallback((ptr, added) => events.Add((ptr, added)));
-
-            var gameObject = new IntPtr(0x1234);
-            track.RegisterGameObject(gameObject);
-            Check(events.Count == 1, $"callback count is {events.Count}");
-            Check(events.Count > 0 && events[0].Ptr == gameObject && events[0].Added, "added callback");
-
-            track.UnregisterGameObject(gameObject);
-            Check(events.Count == 2, "removed callback fired");
-            Check(events.Count > 1 && !events[1].Added, "removed callback flag");
-        }
-
-        private static void TracksHolderTest()
-        {
-            using var holder = new TracksHolder();
-            var track = new Track("first");
-            var key = holder.AddTrack(track);
-            Check(!key.IsNull, "track key is valid");
-            Check(track.IsDisposed, "track ownership transferred");
-            Check(holder.Count == 1, $"holder count is {holder.Count}");
-
-            var borrowed = holder.GetTrackByName("first");
-            Check(borrowed.Name == "first", "borrowed track name");
-            borrowed.Name = "renamed";
-            Check(holder.GetTrack(key).Name == "renamed", "borrowed track is mutable");
-
-            Check(holder.TryGetTrackKey("renamed", out var lookedUp), "lookup by name");
-            Check(lookedUp == key, "lookup returns the same key");
-        }
-
-        private static void PanicIsCaught()
-        {
-            using var holder = new TracksHolder();
-            var first = new Track("duplicate");
-            holder.AddTrack(first);
-
-            var second = new Track("duplicate");
-            CheckThrows<TracksException>(() => holder.AddTrack(second), "duplicate name throws");
-            Check(second.IsDisposed, "failed track was consumed");
-            Check(holder.Count == 1, "holder is still intact after the panic");
-
-            // The native thread is still usable after the caught panic.
-            Check(holder.GetTrackByName("duplicate").Name == "duplicate", "existing track still reachable");
-
-            var third = new Track("fine");
-            var key = holder.AddTrack(third);
-            Check(!key.IsNull, "holder still accepts tracks after the panic");
-            Check(holder.Count == 2, "holder count grew");
-
-            // The error must not leak into the next call.
-            Check(holder.GetTrack(key).Name == "fine", "new track is reachable");
-        }
-
-        private static void TimelineEventTest()
-        {
-            using var context = new BaseProviderContext();
-            using var holder = new TracksHolder();
-            var track = new Track("timeline");
-            var key = holder.AddTrack(track);
-
-            using var definition = BasePointDefinition.Parse(
-                "[[0.0, 0.0], [1.0, 1.0]]", TracksValueType.Float, context);
-            using var eventData = EventData.Create(
-                1f, Easing.EaseLinear, 0, 0f,
-                EventTarget.ByProperty(TracksEventKind.AnimateTrack, PropertyNames.Time),
-                definition, key);
+            Check(events.Length == 1, $"event count is {events.Length}");
 
             using var timeline = new TimelineCoroutineManager();
-            var id = timeline.AddEvent(60f, eventData);
-            Check(id.IsValid, "event id is valid");
-            Check(id.TrackKey == key, "event belongs to the track");
+            var id = timeline.AddEvent(60f, events[0]);
+            Check(id.TrackKey == key, "parsed event belongs to the track");
 
-            var value = timeline.ValueAt(0.5f, key,
-                EventTarget.ByProperty(TracksEventKind.AnimateTrack, PropertyNames.Time), context);
-            Check(value.HasValue, "value at timeline is present");
-            Check(Math.Abs(value!.Value.AsFloat() - 0.5f) < 1e-6f, $"timeline value is {value}");
-
-            timeline.Apply(0.25f, context, holder);
-            var trackValue = holder.GetTrack(key).GetValues().Time;
-            Check(trackValue.HasValue, "apply wrote the track value");
-            Check(Math.Abs(trackValue!.Value - 0.25f) < 1e-6f, $"applied value is {trackValue}");
-
-            Check(timeline.RemoveEvent(id), "event removed");
-            Check(!timeline.RemoveEvent(id), "second removal is a no-op");
-
-            var clearId = timeline.AddEvent(60f, eventData);
-            Check(clearId.IsValid, "second event added");
-            Check(timeline.RemoveEventsBetween(key, 0f, 2f) == 1, "event removed by range");
-            Check(timeline.PathBlend(0.5f, key,
-                EventTarget.ByProperty(TracksEventKind.AssignPathAnimation, PropertyNames.Time)).Exists == false,
-            "no path events were added");
+            // Beat 1 at 60 bpm starts at 1s and lasts 1s.
+            timeline.Apply(1.5f, context, holder);
+            var value = holder.GetTrack(key).GetValues().Time;
+            Check(value.HasValue && Math.Abs(value.Value - 0.5f) < 1e-6f, $"applied value is {value}");
         }
-
-        private static void BaseProviderPanicTest()
+        finally
         {
-            // Unknown operation names are rejected by the native parser. When it
-            // panics, the guard reports it instead of aborting the test process.
-            using var context = new BaseProviderContext();
-            try
-            {
-                using var definition = FloatPointDefinition.Parse(
-                    "[[0.0, 0.0], [\"baseCombo\", [0.5, \"opTotallyNotAnOperation\"], 1.0]]", context);
-            }
-            catch (TracksException exception)
-            {
-                Check(exception.Message.Length > 0, "panic message is not empty");
-                return;
-            }
-
-            // If the native parser accepted it, the process still survived, which
-            // is the property under test.
+            foreach (var e in events) e.Dispose();
         }
 
-        private static void AddEvents(TimelineCoroutineManager timeline, TracksHolder holder, BaseProviderContext context, string json)
+        CheckThrows<TracksException>(
+            () => EventData.FromJson(
+                "{\"b\": 0, \"t\": \"AnimateTrack\", \"d\": {\"track\": \"missing\", \"time\": [[0, 0]]}}",
+                60f, holder, context),
+            "missing track rejected");
+    }
+
+    private static void PathPropertiesMapTest()
+    {
+        using var context = new BaseProviderContext();
+        using var map = PathPropertiesMap.Parse(
+            "{\"offsetPosition\": \"Up\", \"myCustom\": [[0, 0], [5, 1]], \"dissolve\": null}",
+            context,
+            "{\"Up\": [[0, 0, 0, 0], [0, 10, 0, 1]]}",
+            new Dictionary<string, TracksValueType> { ["myCustom"] = TracksValueType.Float });
+
+        var offset = map.GetPathProperty(PropertyNames.OffsetPosition)!.Interpolate(0.5f, context);
+        Check(offset.HasValue && offset.Value.AsVector3() == new TracksVector3(0f, 5f, 0f), $"offset is {offset}");
+        Check(map.GetPathProperty("offsetPosition") != null, "built-in by string id");
+        Check(map.GetPathProperty(PropertyNames.Dissolve)!.Interpolate(0.5f, context) == null, "null value skipped");
+
+        var custom = map.GetPathProperty("myCustom")!.Interpolate(0.5f, context);
+        Check(custom.HasValue && Math.Abs(custom.Value.AsFloat() - 2.5f) < 1e-6f, $"custom is {custom}");
+        Check(map.GetPathProperty("nope") == null, "unknown id is null");
+
+        CheckThrows<TracksException>(
+            () => PathPropertiesMap.Parse("{\"myCustom\": [[0, 0]]}", context),
+            "unregistered custom property rejected");
+    }
+
+    private static void BaseProviderContextTest()
+    {
+        using var context = new BaseProviderContext();
+        context.SetFloat("baseCombo", 0.42f);
+        var value = context.GetValue("baseCombo");
+        Check(value.IsFloat, "baseCombo is a float");
+        Check(Math.Abs(value.AsFloat() - 0.42f) < 1e-6f, "baseCombo round-trips");
+        Check(context.TryGetValue("baseSongTime", out var songTime), "baseSongTime exists");
+        Check(songTime.IsFloat, "baseSongTime is a float");
+
+        context.SetVector3("baseHeadPosition", new TracksVector3(1f, 2f, 3f));
+        Check(context.GetType("baseHeadPosition") == TracksValueType.Vector3, "baseHeadPosition type");
+        var head = context.GetValue("baseHeadPosition").AsVector3();
+        Check(head == new TracksVector3(1f, 2f, 3f), "baseHeadPosition round-trips");
+
+        var flattened = context.GetValues("baseHeadPosition");
+        Check(flattened.Length == 3, $"flattened vector3 has {flattened.Length} components");
+        Check(flattened[2] == 3f, $"flattened vector3 data is [{string.Join(", ", flattened)}]");
+    }
+
+    private static void FloatPointDefinitionTest()
+    {
+        using var context = new BaseProviderContext();
+        using var definition = FloatPointDefinition.Parse("[[0.0, 0.0], [1.0, 1.0]]", context);
+
+        Check(definition.ValueType == TracksValueType.Float, "value type is float");
+        Check(definition.Count == 2, $"count is {definition.Count}");
+        Check(!definition.HasBaseProvider, "no base provider");
+        var result = definition.InterpolateResult(0.5f, context);
+        Check(Math.Abs(result.Value - 0.5f) < 1e-6f, $"midpoint is {result.Value}");
+
+        context.SetFloat("baseCombo", 0.75f);
+        using var providerDefinition = FloatPointDefinition.Parse("[[\"baseCombo\", 0.0]]", context);
+        Check(providerDefinition.HasBaseProvider, "base provider detected");
+        var providerValue = providerDefinition.Interpolate(0f, context).AsFloat();
+        Check(Math.Abs(providerValue - 0.75f) < 1e-6f, $"base provider value is {providerValue}");
+    }
+
+    private static void Vector3PointDefinitionTest()
+    {
+        using var context = new BaseProviderContext();
+        using var definition = Vector3PointDefinition.Parse("[[0.0, 0.0, 0.0, 0.0], [1.0, 2.0, 3.0, 1.0]]", context);
+        Check(definition.Count == 2, "vector3 count");
+        var value = definition.Interpolate(0.5f, context).AsVector3();
+        Check(value == new TracksVector3(0.5f, 1f, 1.5f), $"vector3 midpoint is {value}");
+    }
+
+    private static void QuaternionPointDefinitionTest()
+    {
+        using var context = new BaseProviderContext();
+        using var definition = QuaternionPointDefinition.Parse("[[0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 1.0]]", context);
+        Check(definition.Count == 2, "quaternion count");
+        var value = definition.Interpolate(0.5f, context).AsQuaternion();
+        Check(value == TracksQuaternion.Identity, $"quaternion midpoint is {value}");
+    }
+
+    private static void FloatBatchTest()
+    {
+        using var context = new BaseProviderContext();
+        using var definition = FloatPointDefinition.Parse("[[0.0, 0.0], [1.0, 1.0]]", context);
+        var samples = definition.InterpolateBatch(new[] { 0f, 0.25f, 0.5f, 1f }, context);
+        Check(samples.Length == 4, "batch length");
+        Check(Math.Abs(samples[1] - 0.25f) < 1e-6f, $"batch[1] is {samples[1]}");
+        Check(Math.Abs(samples[2] - 0.5f) < 1e-6f, $"batch[2] is {samples[2]}");
+    }
+
+    private static void PathPropertyTest()
+    {
+        using var context = new BaseProviderContext();
+        using var path = new PathProperty(TracksValueType.Float);
+        using (var definition = BasePointDefinition.Parse("[[0.0, 0.0], [1.0, 1.0]]", TracksValueType.Float, context))
         {
-            foreach (var e in EventData.FromJson(json, 60f, holder, context))
-            {
-                timeline.AddEvent(60f, e);
-                e.Dispose();
-            }
+            path.Init(definition);
         }
 
-        private static void TrackValuesBatchTest()
+        Check(path.Type == TracksValueType.Float, "path type is float");
+        Check(path.TryInterpolate(0.5f, context, out var value), "path has a value");
+        Check(Math.Abs(value.AsFloat() - 0.5f) < 1e-6f, $"path midpoint is {value}");
+
+        path.Time = 0.25f;
+        Check(Math.Abs(path.Time - 0.25f) < 1e-6f, "path blend time round-trips");
+
+        var batch = path.InterpolateBatch(new[] { 0f, 0.5f, 1f }, context);
+        Check(batch.Length == 3, "path batch length");
+        Check(batch[1]!.Value.AsFloat() is var mid && Math.Abs(mid - 0.5f) < 1e-6f, "path batch midpoint");
+    }
+
+    private static void TrackNameTest()
+    {
+        using var track = new Track("hello");
+        Check(track.Name == "hello", $"name is {track.Name}");
+        track.Name = "world";
+        Check(track.Name == "world", "name update");
+        track.Reset();
+        Check(track.Name == "world", "reset keeps name");
+    }
+
+    private static void GameObjectCallbackTest()
+    {
+        using var track = new Track("callbacks");
+        var events = new List<(IntPtr Ptr, bool Added)>();
+        using var registration = track.RegisterGameObjectCallback((ptr, added) => events.Add((ptr, added)));
+
+        var gameObject = new IntPtr(0x1234);
+        track.RegisterGameObject(gameObject);
+        Check(events.Count == 1, $"callback count is {events.Count}");
+        Check(events.Count > 0 && events[0].Ptr == gameObject && events[0].Added, "added callback");
+
+        track.UnregisterGameObject(gameObject);
+        Check(events.Count == 2, "removed callback fired");
+        Check(events.Count > 1 && !events[1].Added, "removed callback flag");
+    }
+
+    private static void TracksHolderTest()
+    {
+        using var holder = new TracksHolder();
+        var track = new Track("first");
+        var key = holder.AddTrack(track);
+        Check(!key.IsNull, "track key is valid");
+        Check(track.IsDisposed, "track ownership transferred");
+        Check(holder.Count == 1, $"holder count is {holder.Count}");
+
+        var borrowed = holder.GetTrackByName("first");
+        Check(borrowed.Name == "first", "borrowed track name");
+        borrowed.Name = "renamed";
+        Check(holder.GetTrack(key).Name == "renamed", "borrowed track is mutable");
+
+        Check(holder.TryGetTrackKey("renamed", out var lookedUp), "lookup by name");
+        Check(lookedUp == key, "lookup returns the same key");
+    }
+
+    private static void PanicIsCaught()
+    {
+        using var holder = new TracksHolder();
+        var first = new Track("duplicate");
+        holder.AddTrack(first);
+
+        var second = new Track("duplicate");
+        CheckThrows<TracksException>(() => holder.AddTrack(second), "duplicate name throws");
+        Check(second.IsDisposed, "failed track was consumed");
+        Check(holder.Count == 1, "holder is still intact after the panic");
+
+        // The native thread is still usable after the caught panic.
+        Check(holder.GetTrackByName("duplicate").Name == "duplicate", "existing track still reachable");
+
+        var third = new Track("fine");
+        var key = holder.AddTrack(third);
+        Check(!key.IsNull, "holder still accepts tracks after the panic");
+        Check(holder.Count == 2, "holder count grew");
+
+        // The error must not leak into the next call.
+        Check(holder.GetTrack(key).Name == "fine", "new track is reachable");
+    }
+
+    private static void TimelineEventTest()
+    {
+        using var context = new BaseProviderContext();
+        using var holder = new TracksHolder();
+        var track = new Track("timeline");
+        var key = holder.AddTrack(track);
+
+        using var definition = BasePointDefinition.Parse(
+            "[[0.0, 0.0], [1.0, 1.0]]", TracksValueType.Float, context);
+        using var eventData = EventData.Create(
+            1f, Easing.EaseLinear, 0, 0f,
+            EventTarget.ByProperty(TracksEventKind.AnimateTrack, PropertyNames.Time),
+            definition, key);
+
+        using var timeline = new TimelineCoroutineManager();
+        var id = timeline.AddEvent(60f, eventData);
+        Check(id.IsValid, "event id is valid");
+        Check(id.TrackKey == key, "event belongs to the track");
+
+        var value = timeline.ValueAt(0.5f, key,
+            EventTarget.ByProperty(TracksEventKind.AnimateTrack, PropertyNames.Time), context);
+        Check(value.HasValue, "value at timeline is present");
+        Check(Math.Abs(value!.Value.AsFloat() - 0.5f) < 1e-6f, $"timeline value is {value}");
+
+        timeline.Apply(0.25f, context, holder);
+        var trackValue = holder.GetTrack(key).GetValues().Time;
+        Check(trackValue.HasValue, "apply wrote the track value");
+        Check(Math.Abs(trackValue!.Value - 0.25f) < 1e-6f, $"applied value is {trackValue}");
+
+        Check(timeline.RemoveEvent(id), "event removed");
+        Check(!timeline.RemoveEvent(id), "second removal is a no-op");
+
+        var clearId = timeline.AddEvent(60f, eventData);
+        Check(clearId.IsValid, "second event added");
+        Check(timeline.RemoveEventsBetween(key, 0f, 2f) == 1, "event removed by range");
+        Check(timeline.PathBlend(0.5f, key,
+            EventTarget.ByProperty(TracksEventKind.AssignPathAnimation, PropertyNames.Time)).Exists == false,
+        "no path events were added");
+    }
+
+    private static void BaseProviderPanicTest()
+    {
+        // Unknown operation names are rejected by the native parser. When it
+        // panics, the guard reports it instead of aborting the test process.
+        using var context = new BaseProviderContext();
+        try
         {
-            using var context = new BaseProviderContext();
-            using var holder = new TracksHolder();
-            holder.AddTrack(new Track("a"));
-            holder.AddTrack(new Track("b"));
-            using var timeline = new TimelineCoroutineManager();
-            AddEvents(timeline, holder, context,
-                "{\"b\": 0, \"t\": \"AnimateTrack\", \"d\": {\"track\": \"a\", \"duration\": 1, \"dissolve\": [[0, 0], [1, 1]]}}");
-            AddEvents(timeline, holder, context,
-                "{\"b\": 0, \"t\": \"AnimateTrack\", \"d\": {\"track\": \"b\", \"duration\": 1, \"offsetPosition\": [[0, 0, 0, 0], [0, 4, 0, 1]]}}");
-
-            var a = holder.GetTrackByName("a");
-            var b = holder.GetTrackByName("b");
-            var batch = new TrackValuesBatch(new[] { a, b });
-            Check(batch.Count == 2, "batch has two tracks");
-
-            timeline.Apply(0.5f, context, holder);
-            batch.Update();
-            var aValues = batch[0];
-            Check(aValues.Dissolve == a.GetValues().Dissolve, $"a matches single read: {aValues.Dissolve}");
-            Check(batch[1].OffsetPosition == b.GetValues().OffsetPosition, $"b matches single read: {batch[1].OffsetPosition}");
-            Check(batch[0].OffsetPosition == null, "a has no offset");
-
-            timeline.Apply(0.75f, context, holder);
-            batch.Update();
-            Check(Math.Abs(batch[0].Dissolve!.Value - 0.75f) < 1e-6f, $"updated: {batch[0].Dissolve}");
-            Check(Math.Abs(aValues.Dissolve!.Value - 0.5f) < 1e-6f, "a copied entry keeps its value");
+            using var definition = FloatPointDefinition.Parse(
+                "[[0.0, 0.0], [\"baseCombo\", [0.5, \"opTotallyNotAnOperation\"], 1.0]]", context);
         }
-
-        private static void PathValuesBatchTest()
+        catch (TracksException exception)
         {
-            using var context = new BaseProviderContext();
-            using var holder = new TracksHolder();
-            holder.AddTrack(new Track("path"));
-            using var timeline = new TimelineCoroutineManager();
-            AddEvents(timeline, holder, context,
-                "{\"b\": 0, \"t\": \"AssignPathAnimation\", \"d\": {\"track\": \"path\", \"offsetPosition\": [[0, 0, 0, 0], [0, 10, 0, 1]]}}");
-            timeline.Apply(1f, context, holder);
-
-            var track = holder.GetTrackByName("path");
-            var times = new[] { 0f, 0.25f, 1f, 99f };
-            var results = new TrackPathValues[4];
-            track.GetPathValues(times, results, 3, context);
-            for (var i = 0; i < 3; i++)
-            {
-                var single = track.GetPathValues(times[i], context);
-                Check(results[i].OffsetPosition == single.OffsetPosition, $"track path {i}: {results[i].OffsetPosition} vs {single.OffsetPosition}");
-            }
-            Check(results[3].OffsetPosition == null, "entries past count are untouched");
-            CheckThrows<ArgumentOutOfRangeException>(() => track.GetPathValues(times, results, 5, context), "count past the arrays is rejected");
-
-            using var up = PathPropertiesMap.Parse("{\"offsetPosition\": [[0, 0, 0, 0], [0, 10, 0, 1]]}", context);
-            using var fade = PathPropertiesMap.Parse("{\"dissolve\": [[1, 0], [0, 1]]}", context);
-            var maps = new PathPropertiesMap?[] { up, null, fade };
-            var mapResults = new TrackPathValues[3];
-            PathPropertiesMap.GetValues(maps, new[] { 0.5f, 0.5f, 1f }, mapResults, 3, context);
-            Check(mapResults[0].OffsetPosition == up.GetValues(0.5f, context).OffsetPosition, $"map 0: {mapResults[0].OffsetPosition}");
-            Check(mapResults[1].OffsetPosition == null && mapResults[1].Dissolve == null, "null map gives empty values");
-            Check(mapResults[2].Dissolve.HasValue && Math.Abs(mapResults[2].Dissolve!.Value) < 1e-6f, $"map 2: {mapResults[2].Dissolve}");
+            Check(exception.Message.Length > 0, "panic message is not empty");
+            return;
         }
 
-        private static void BaseValueBatchTest()
+        // If the native parser accepted it, the process still survived, which
+        // is the property under test.
+    }
+
+    private static void AddEvents(TimelineCoroutineManager timeline, TracksHolder holder, BaseProviderContext context, string json)
+    {
+        foreach (var e in EventData.FromJson(json, 60f, holder, context))
         {
-            using var context = new BaseProviderContext();
-            context.SetFloat("baseEnergy", 0.25f);
-            using var batch = new BaseValueBatch("baseSongTime", "baseEnergy", "baseHeadPosition");
-            batch[0] = 12.5f;
-            batch[2] = new TracksVector3(1f, 2f, 3f);
-            context.SetValues(batch);
-
-            Check(context.GetValue("baseSongTime").AsFloat() == 12.5f, "song time set");
-            Check(context.GetValue("baseEnergy").AsFloat() == 0.25f, "unassigned slot is skipped");
-            Check(context.GetValue("baseHeadPosition").AsVector3() == new TracksVector3(1f, 2f, 3f), "vector set");
-            Check(batch[0].AsFloat() == 12.5f && batch.GetName(1) == "baseEnergy", "batch reads back");
-
-            batch.Clear();
-            batch[1] = 0.75f;
-            context.SetValues(batch);
-            Check(context.GetValue("baseSongTime").AsFloat() == 12.5f, "cleared slot is skipped");
-            Check(context.GetValue("baseEnergy").AsFloat() == 0.75f, "energy updated");
-
-            batch.Dispose();
-            CheckThrows<ObjectDisposedException>(() => context.SetValues(batch), "disposed batch throws");
+            timeline.AddEvent(60f, e);
+            e.Dispose();
         }
+    }
 
-        private static void OtherThreadErrorTest()
+    private static void TrackValuesBatchTest()
+    {
+        using var context = new BaseProviderContext();
+        using var holder = new TracksHolder();
+        holder.AddTrack(new Track("a"));
+        holder.AddTrack(new Track("b"));
+        using var timeline = new TimelineCoroutineManager();
+        AddEvents(timeline, holder, context,
+            "{\"b\": 0, \"t\": \"AnimateTrack\", \"d\": {\"track\": \"a\", \"duration\": 1, \"dissolve\": [[0, 0], [1, 1]]}}");
+        AddEvents(timeline, holder, context,
+            "{\"b\": 0, \"t\": \"AnimateTrack\", \"d\": {\"track\": \"b\", \"duration\": 1, \"offsetPosition\": [[0, 0, 0, 0], [0, 4, 0, 1]]}}");
+
+        var a = holder.GetTrackByName("a");
+        var b = holder.GetTrackByName("b");
+        var batch = new TrackValuesBatch(new[] { a, b });
+        Check(batch.Count == 2, "batch has two tracks");
+
+        timeline.Apply(0.5f, context, holder);
+        batch.Update();
+        var aValues = batch[0];
+        Check(aValues.Dissolve == a.GetValues().Dissolve, $"a matches single read: {aValues.Dissolve}");
+        Check(batch[1].OffsetPosition == b.GetValues().OffsetPosition, $"b matches single read: {batch[1].OffsetPosition}");
+        Check(batch[0].OffsetPosition == null, "a has no offset");
+
+        timeline.Apply(0.75f, context, holder);
+        batch.Update();
+        Check(Math.Abs(batch[0].Dissolve!.Value - 0.75f) < 1e-6f, $"updated: {batch[0].Dissolve}");
+        Check(Math.Abs(aValues.Dissolve!.Value - 0.5f) < 1e-6f, "a copied entry keeps its value");
+    }
+
+    private static void PathValuesBatchTest()
+    {
+        using var context = new BaseProviderContext();
+        using var holder = new TracksHolder();
+        holder.AddTrack(new Track("path"));
+        using var timeline = new TimelineCoroutineManager();
+        AddEvents(timeline, holder, context,
+            "{\"b\": 0, \"t\": \"AssignPathAnimation\", \"d\": {\"track\": \"path\", \"offsetPosition\": [[0, 0, 0, 0], [0, 10, 0, 1]]}}");
+        timeline.Apply(1f, context, holder);
+
+        var track = holder.GetTrackByName("path");
+        var times = new[] { 0f, 0.25f, 1f, 99f };
+        var results = new TrackPathValues[4];
+        track.GetPathValues(times, results, 3, context);
+        for (var i = 0; i < 3; i++)
         {
-            using var holder = new TracksHolder();
-            holder.AddTrack(new Track("shared"));
-            var key = holder.TryGetTrackKey("shared", out var k) ? k : default;
-
-            // An error on another thread bumps the shared counter, but its message stays on
-            // that thread, so this thread's next call must not throw.
-            Exception? otherThreadError = null;
-            var thread = new System.Threading.Thread(() =>
-            {
-                try { holder.AddTrack(new Track("shared")); }
-                catch (TracksException exception) { otherThreadError = exception; }
-            });
-            thread.Start();
-            thread.Join();
-
-            Check(otherThreadError != null, "the other thread saw its own error");
-            Check(holder.GetTrack(key).Name == "shared", "this thread's next call succeeds");
-            CheckThrows<TracksException>(() => holder.AddTrack(new Track("shared")), "this thread still sees its own errors");
+            var single = track.GetPathValues(times[i], context);
+            Check(results[i].OffsetPosition == single.OffsetPosition, $"track path {i}: {results[i].OffsetPosition} vs {single.OffsetPosition}");
         }
+        Check(results[3].OffsetPosition == null, "entries past count are untouched");
+        CheckThrows<ArgumentOutOfRangeException>(() => track.GetPathValues(times, results, 5, context), "count past the arrays is rejected");
 
-        private static void GameObjectBufferTest()
+        using var up = PathPropertiesMap.Parse("{\"offsetPosition\": [[0, 0, 0, 0], [0, 10, 0, 1]]}", context);
+        using var fade = PathPropertiesMap.Parse("{\"dissolve\": [[1, 0], [0, 1]]}", context);
+        var maps = new PathPropertiesMap?[] { up, null, fade };
+        var mapResults = new TrackPathValues[3];
+        PathPropertiesMap.GetValues(maps, new[] { 0.5f, 0.5f, 1f }, mapResults, 3, context);
+        Check(mapResults[0].OffsetPosition == up.GetValues(0.5f, context).OffsetPosition, $"map 0: {mapResults[0].OffsetPosition}");
+        Check(mapResults[1].OffsetPosition == null && mapResults[1].Dissolve == null, "null map gives empty values");
+        Check(mapResults[2].Dissolve.HasValue && Math.Abs(mapResults[2].Dissolve!.Value) < 1e-6f, $"map 2: {mapResults[2].Dissolve}");
+    }
+
+    private static void BaseValueBatchTest()
+    {
+        using var context = new BaseProviderContext();
+        context.SetFloat("baseEnergy", 0.25f);
+        using var batch = new BaseValueBatch("baseSongTime", "baseEnergy", "baseHeadPosition");
+        batch[0] = 12.5f;
+        batch[2] = new TracksVector3(1f, 2f, 3f);
+        context.SetValues(batch);
+
+        Check(context.GetValue("baseSongTime").AsFloat() == 12.5f, "song time set");
+        Check(context.GetValue("baseEnergy").AsFloat() == 0.25f, "unassigned slot is skipped");
+        Check(context.GetValue("baseHeadPosition").AsVector3() == new TracksVector3(1f, 2f, 3f), "vector set");
+        Check(batch[0].AsFloat() == 12.5f && batch.GetName(1) == "baseEnergy", "batch reads back");
+
+        batch.Clear();
+        batch[1] = 0.75f;
+        context.SetValues(batch);
+        Check(context.GetValue("baseSongTime").AsFloat() == 12.5f, "cleared slot is skipped");
+        Check(context.GetValue("baseEnergy").AsFloat() == 0.75f, "energy updated");
+
+        batch.Dispose();
+        CheckThrows<ObjectDisposedException>(() => context.SetValues(batch), "disposed batch throws");
+    }
+
+    private static void OtherThreadErrorTest()
+    {
+        using var holder = new TracksHolder();
+        holder.AddTrack(new Track("shared"));
+        var key = holder.TryGetTrackKey("shared", out var k) ? k : default;
+
+        // An error on another thread bumps the shared counter, but its message stays on
+        // that thread, so this thread's next call must not throw.
+        Exception? otherThreadError = null;
+        var thread = new System.Threading.Thread(() =>
         {
-            using var track = new Track("objects");
-            Check(track.GetGameObjects().Length == 0, "empty track has no objects");
+            try { holder.AddTrack(new Track("shared")); }
+            catch (TracksException exception) { otherThreadError = exception; }
+        });
+        thread.Start();
+        thread.Join();
 
-            for (var i = 1; i <= 3; i++) track.RegisterGameObject(new IntPtr(i));
-            var pointers = track.GetGameObjects();
-            Check(pointers.Length == 3, $"all pointers returned: {pointers.Length}");
-            Check(pointers[0] == new IntPtr(1) && pointers[2] == new IntPtr(3), "pointers copied in order");
+        Check(otherThreadError != null, "the other thread saw its own error");
+        Check(holder.GetTrack(key).Name == "shared", "this thread's next call succeeds");
+        CheckThrows<TracksException>(() => holder.AddTrack(new Track("shared")), "this thread still sees its own errors");
+    }
 
-            track.UnregisterGameObject(new IntPtr(2));
-            pointers = track.GetGameObjects();
-            Check(pointers.Length == 2 && pointers[1] == new IntPtr(3), "remaining objects in order");
+    private static void GameObjectBufferTest()
+    {
+        using var track = new Track("objects");
+        Check(track.GetGameObjects().Length == 0, "empty track has no objects");
 
-            var buffer = new IntPtr[1];
-            var count = track.GetGameObjects(ref buffer);
-            Check(count == 2 && buffer.Length >= 2, $"buffer grew to fit: count {count}, length {buffer.Length}");
-            var grown = buffer;
-            track.UnregisterGameObject(new IntPtr(3));
-            Check(track.GetGameObjects(ref buffer) == 1 && ReferenceEquals(grown, buffer), "large enough buffer is reused");
+        for (var i = 1; i <= 3; i++) track.RegisterGameObject(new IntPtr(i));
+        var pointers = track.GetGameObjects();
+        Check(pointers.Length == 3, $"all pointers returned: {pointers.Length}");
+        Check(pointers[0] == new IntPtr(1) && pointers[2] == new IntPtr(3), "pointers copied in order");
 
-            var objects = new FakeTransform[0];
-            using var managed = new Track("managed");
-            managed.RegisterGameObject(new FakeTransform("m"));
-            Check(managed.GetGameObjects(ref objects) == 1 && objects[0].Name == "m", "managed buffer overload");
-        }
+        track.UnregisterGameObject(new IntPtr(2));
+        pointers = track.GetGameObjects();
+        Check(pointers.Length == 2 && pointers[1] == new IntPtr(3), "remaining objects in order");
 
-        private sealed class FakeTransform
+        var buffer = new IntPtr[1];
+        var count = track.GetGameObjects(ref buffer);
+        Check(count == 2 && buffer.Length >= 2, $"buffer grew to fit: count {count}, length {buffer.Length}");
+        var grown = buffer;
+        track.UnregisterGameObject(new IntPtr(3));
+        Check(track.GetGameObjects(ref buffer) == 1 && ReferenceEquals(grown, buffer), "large enough buffer is reused");
+
+        var objects = new FakeTransform[0];
+        using var managed = new Track("managed");
+        managed.RegisterGameObject(new FakeTransform("m"));
+        Check(managed.GetGameObjects(ref objects) == 1 && objects[0].Name == "m", "managed buffer overload");
+    }
+
+    private sealed class FakeTransform
+    {
+        public FakeTransform(string name) { Name = name; }
+        public string Name { get; }
+    }
+
+    private static void FullCollect()
+    {
+        for (var i = 0; i < 3; i++)
         {
-            public FakeTransform(string name) { Name = name; }
-            public string Name { get; }
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
         }
+    }
 
-        private static void FullCollect()
+    // Not inlined, so no local in the caller keeps the object reachable.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference RegisterTemporary(Track track, string name)
+    {
+        var gameObject = new FakeTransform(name);
+        track.RegisterGameObject(gameObject);
+        return new WeakReference(gameObject);
+    }
+
+    // Not inlined, so the returned array does not keep the unregistered object reachable.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static string ReadAndUnregisterFirst(Track track)
+    {
+        var objects = track.GetGameObjects<FakeTransform>();
+        track.UnregisterGameObject(objects[0]);
+        return string.Join(",", Array.ConvertAll(objects, o => o.Name));
+    }
+
+    private static void ManagedGameObjectTest()
+    {
+        using var track = new Track("managed");
+        var weak = RegisterTemporary(track, "a");
+        var b = new FakeTransform("b");
+        track.RegisterGameObject(b);
+        track.RegisterGameObject(b); // already registered: no-op
+        FullCollect();
+        Check(weak.IsAlive, "registered object survives a GC with no caller reference");
+
+        Check(ReadAndUnregisterFirst(track) == "a,b", "objects read back in order");
+        FullCollect();
+        Check(!weak.IsAlive, "unregistered object can be collected");
+        var objects = track.GetGameObjects<FakeTransform>();
+        Check(objects.Length == 1 && objects[0] == b, "remaining object read back");
+        CheckThrows<InvalidCastException>(() => track.GetGameObjects<string>(), "wrong element type throws");
+
+        using var raw = new Track("raw");
+        raw.RegisterGameObject(new IntPtr(1234));
+        CheckThrows<InvalidOperationException>(() => raw.GetGameObjects<FakeTransform>(), "raw pointer is not read back as an object");
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void SubscribeAndDropReferences(TracksHolder holder, List<string> seen)
+    {
+        // Neither the borrowed wrapper nor the registration is kept by the caller.
+        holder.GetTrackByName("callbacks").RegisterGameObjectCallback<FakeTransform>(
+            (gameObject, added) => seen.Add($"{gameObject.Name}:{added}"));
+    }
+
+    private static void CallbackRootingTest()
+    {
+        using var holder = new TracksHolder();
+        var seen = new List<string>();
+
+        // Subscribed before the track moves into the holder, then the wrapper is consumed.
+        var track = new Track("callbacks");
+        track.RegisterGameObjectCallback<FakeTransform>((gameObject, added) => seen.Add($"early {gameObject.Name}:{added}"));
+        holder.AddTrack(track);
+
+        SubscribeAndDropReferences(holder, seen);
+        FullCollect();
+
+        var x = new FakeTransform("x");
+        holder.GetTrackByName("callbacks").RegisterGameObject(x);
+        holder.GetTrackByName("callbacks").UnregisterGameObject(x);
+        Check(seen.Contains("early x:True") && seen.Contains("x:True") && seen.Contains("x:False"),
+            $"both callbacks fired after GC: {string.Join(", ", seen)}");
+
+        var registration = holder.GetTrackByName("callbacks").RegisterGameObjectCallback<FakeTransform>((g, a) => seen.Add("late"));
+        registration.Dispose();
+        holder.GetTrackByName("callbacks").RegisterGameObject(x);
+        Check(!seen.Contains("late"), "a disposed registration stops firing");
+
+        holder.GetTrackByName("callbacks").Reset();
+        seen.Clear();
+        holder.GetTrackByName("callbacks").RegisterGameObject(x);
+        Check(seen.Count == 0, "reset removes callbacks");
+        registration.Dispose(); // already gone: no-op
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference[] FillHolder(TracksHolder holder)
+    {
+        holder.AddTrack(new Track("one"));
+        holder.AddTrack(new Track("two"));
+        var shared = new FakeTransform("shared");
+        holder.GetTrackByName("one").RegisterGameObject(shared);
+        holder.GetTrackByName("two").RegisterGameObject(shared);
+
+        var owned = new Track("owned");
+        var ownedObject = RegisterTemporary(owned, "owned object");
+        owned.Dispose();
+        return new[] { new WeakReference(shared), ownedObject };
+    }
+
+    private static void GameObjectReleaseTest()
+    {
+        var holder = new TracksHolder();
+        var weak = FillHolder(holder);
+        FullCollect();
+        Check(!weak[1].IsAlive, "disposing an owned track releases its objects");
+        Check(weak[0].IsAlive, "object on two holder tracks is alive");
+
+        holder.GetTrackByName("one").Reset();
+        FullCollect();
+        Check(weak[0].IsAlive, "still alive while on the other track");
+
+        holder.Dispose();
+        FullCollect();
+        Check(!weak[0].IsAlive, "disposing the holder releases its tracks' objects");
+    }
+
+    private static void HolderGrowthTest()
+    {
+        using var holder = new TracksHolder();
+        var key = holder.AddTrack(new Track("first"));
+        var x = new FakeTransform("x");
+        var events = new List<string>();
+        holder.GetTrack(key).RegisterGameObject(x);
+        var registration = holder.GetTrackByName("first").RegisterGameObjectCallback<FakeTransform>(
+            (gameObject, added) => events.Add($"{gameObject.Name}:{added}"));
+
+        // Enough tracks that the holder reallocates and moves "first" in memory.
+        for (var i = 0; i < 200; i++) holder.AddTrack(new Track("filler" + i));
+
+        var objects = holder.GetTrack(key).GetGameObjects<FakeTransform>();
+        Check(objects.Length == 1 && objects[0] == x, "object read back after the move");
+        holder.GetTrackByName("first").UnregisterGameObject(x);
+        Check(events.Contains("x:False"), $"callback fired after the move: {string.Join(", ", events)}");
+        Check(holder.GetTrack(key).GetGameObjects<FakeTransform>().Length == 0, "object removed after the move");
+
+        registration.Dispose();
+        holder.GetTrack(key).RegisterGameObject(x);
+        Check(!events.Contains("x:True"), "callback disposed after the move");
+    }
+
+    private static void Run(string name, Action test)
+    {
+        try
         {
-            for (var i = 0; i < 3; i++)
-            {
-                GC.Collect();
-                GC.WaitForPendingFinalizers();
-            }
+            TracksRuntime.ClearError();
+            test();
+            Console.WriteLine($"PASS {name}");
         }
-
-        // Not inlined, so no local in the caller keeps the object reachable.
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static WeakReference RegisterTemporary(Track track, string name)
+        catch (Exception exception)
         {
-            var gameObject = new FakeTransform(name);
-            track.RegisterGameObject(gameObject);
-            return new WeakReference(gameObject);
+            _failures++;
+            Console.WriteLine($"FAIL {name}: {exception.GetType().Name}: {exception.Message}");
         }
+    }
 
-        // Not inlined, so the returned array does not keep the unregistered object reachable.
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static string ReadAndUnregisterFirst(Track track)
+    private static void Check(bool condition, string description)
+    {
+        if (!condition)
         {
-            var objects = track.GetGameObjects<FakeTransform>();
-            track.UnregisterGameObject(objects[0]);
-            return string.Join(",", Array.ConvertAll(objects, o => o.Name));
+            throw new Exception(description);
         }
+    }
 
-        private static void ManagedGameObjectTest()
+    private static void CheckThrows<T>(Action action, string description) where T : Exception
+    {
+        try
         {
-            using var track = new Track("managed");
-            var weak = RegisterTemporary(track, "a");
-            var b = new FakeTransform("b");
-            track.RegisterGameObject(b);
-            track.RegisterGameObject(b); // already registered: no-op
-            FullCollect();
-            Check(weak.IsAlive, "registered object survives a GC with no caller reference");
-
-            Check(ReadAndUnregisterFirst(track) == "a,b", "objects read back in order");
-            FullCollect();
-            Check(!weak.IsAlive, "unregistered object can be collected");
-            var objects = track.GetGameObjects<FakeTransform>();
-            Check(objects.Length == 1 && objects[0] == b, "remaining object read back");
-            CheckThrows<InvalidCastException>(() => track.GetGameObjects<string>(), "wrong element type throws");
-
-            using var raw = new Track("raw");
-            raw.RegisterGameObject(new IntPtr(1234));
-            CheckThrows<InvalidOperationException>(() => raw.GetGameObjects<FakeTransform>(), "raw pointer is not read back as an object");
+            action();
         }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void SubscribeAndDropReferences(TracksHolder holder, List<string> seen)
+        catch (T)
         {
-            // Neither the borrowed wrapper nor the registration is kept by the caller.
-            holder.GetTrackByName("callbacks").RegisterGameObjectCallback<FakeTransform>(
-                (gameObject, added) => seen.Add($"{gameObject.Name}:{added}"));
+            return;
         }
-
-        private static void CallbackRootingTest()
+        catch (Exception exception)
         {
-            using var holder = new TracksHolder();
-            var seen = new List<string>();
-
-            // Subscribed before the track moves into the holder, then the wrapper is consumed.
-            var track = new Track("callbacks");
-            track.RegisterGameObjectCallback<FakeTransform>((gameObject, added) => seen.Add($"early {gameObject.Name}:{added}"));
-            holder.AddTrack(track);
-
-            SubscribeAndDropReferences(holder, seen);
-            FullCollect();
-
-            var x = new FakeTransform("x");
-            holder.GetTrackByName("callbacks").RegisterGameObject(x);
-            holder.GetTrackByName("callbacks").UnregisterGameObject(x);
-            Check(seen.Contains("early x:True") && seen.Contains("x:True") && seen.Contains("x:False"),
-                $"both callbacks fired after GC: {string.Join(", ", seen)}");
-
-            var registration = holder.GetTrackByName("callbacks").RegisterGameObjectCallback<FakeTransform>((g, a) => seen.Add("late"));
-            registration.Dispose();
-            holder.GetTrackByName("callbacks").RegisterGameObject(x);
-            Check(!seen.Contains("late"), "a disposed registration stops firing");
-
-            holder.GetTrackByName("callbacks").Reset();
-            seen.Clear();
-            holder.GetTrackByName("callbacks").RegisterGameObject(x);
-            Check(seen.Count == 0, "reset removes callbacks");
-            registration.Dispose(); // already gone: no-op
+            throw new Exception($"{description}: expected {typeof(T).Name}, got {exception.GetType().Name}", exception);
         }
 
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static WeakReference[] FillHolder(TracksHolder holder)
-        {
-            holder.AddTrack(new Track("one"));
-            holder.AddTrack(new Track("two"));
-            var shared = new FakeTransform("shared");
-            holder.GetTrackByName("one").RegisterGameObject(shared);
-            holder.GetTrackByName("two").RegisterGameObject(shared);
-
-            var owned = new Track("owned");
-            var ownedObject = RegisterTemporary(owned, "owned object");
-            owned.Dispose();
-            return new[] { new WeakReference(shared), ownedObject };
-        }
-
-        private static void GameObjectReleaseTest()
-        {
-            var holder = new TracksHolder();
-            var weak = FillHolder(holder);
-            FullCollect();
-            Check(!weak[1].IsAlive, "disposing an owned track releases its objects");
-            Check(weak[0].IsAlive, "object on two holder tracks is alive");
-
-            holder.GetTrackByName("one").Reset();
-            FullCollect();
-            Check(weak[0].IsAlive, "still alive while on the other track");
-
-            holder.Dispose();
-            FullCollect();
-            Check(!weak[0].IsAlive, "disposing the holder releases its tracks' objects");
-        }
-
-        private static void HolderGrowthTest()
-        {
-            using var holder = new TracksHolder();
-            var key = holder.AddTrack(new Track("first"));
-            var x = new FakeTransform("x");
-            var events = new List<string>();
-            holder.GetTrack(key).RegisterGameObject(x);
-            var registration = holder.GetTrackByName("first").RegisterGameObjectCallback<FakeTransform>(
-                (gameObject, added) => events.Add($"{gameObject.Name}:{added}"));
-
-            // Enough tracks that the holder reallocates and moves "first" in memory.
-            for (var i = 0; i < 200; i++) holder.AddTrack(new Track("filler" + i));
-
-            var objects = holder.GetTrack(key).GetGameObjects<FakeTransform>();
-            Check(objects.Length == 1 && objects[0] == x, "object read back after the move");
-            holder.GetTrackByName("first").UnregisterGameObject(x);
-            Check(events.Contains("x:False"), $"callback fired after the move: {string.Join(", ", events)}");
-            Check(holder.GetTrack(key).GetGameObjects<FakeTransform>().Length == 0, "object removed after the move");
-
-            registration.Dispose();
-            holder.GetTrack(key).RegisterGameObject(x);
-            Check(!events.Contains("x:True"), "callback disposed after the move");
-        }
-
-        private static void Run(string name, Action test)
-        {
-            try
-            {
-                TracksRuntime.ClearError();
-                test();
-                Console.WriteLine($"PASS {name}");
-            }
-            catch (Exception exception)
-            {
-                _failures++;
-                Console.WriteLine($"FAIL {name}: {exception.GetType().Name}: {exception.Message}");
-            }
-        }
-
-        private static void Check(bool condition, string description)
-        {
-            if (!condition)
-            {
-                throw new Exception(description);
-            }
-        }
-
-        private static void CheckThrows<T>(Action action, string description) where T : Exception
-        {
-            try
-            {
-                action();
-            }
-            catch (T)
-            {
-                return;
-            }
-            catch (Exception exception)
-            {
-                throw new Exception($"{description}: expected {typeof(T).Name}, got {exception.GetType().Name}", exception);
-            }
-
-            throw new Exception($"{description}: expected {typeof(T).Name}, nothing was thrown");
-        }
+        throw new Exception($"{description}: expected {typeof(T).Name}, nothing was thrown");
     }
 }

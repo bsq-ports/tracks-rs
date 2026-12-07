@@ -83,7 +83,7 @@
         </member>
         <member name="M:TracksRs.TrackValuesBatch.Update">
             <summary>Refresh the values of every track in the batch.</summary>
-            <exception cref="T:System.ObjectDisposedException">A track in the batch was disposed.</exception>
+            <exception cref="T:TracksRs.Compat.ObjectDisposedExceptionCompat">A track in the batch was disposed.</exception>
         </member>
         <member name="T:TracksRs.BaseValueBatch">
             <summary>
@@ -135,6 +135,14 @@
             Supplies <c>ArgumentNullException.ThrowIfNull</c> (added in .NET 6) to the
             .NET Standard 2.0 build. Source files alias
             <see cref="T:System.ArgumentNullException"/> to this type on that target, so
+            call sites can use the modern API on every framework.
+            </summary>
+        </member>
+        <member name="T:TracksRs.Compat.ObjectDisposedExceptionCompat">
+            <summary>
+            Supplies <c>ObjectDisposedException.ThrowIf</c> (added in .NET 7) to the
+            .NET Standard 2.0 build. Source files alias
+            <see cref="T:System.ObjectDisposedException"/> to this type on that target, so
             call sites can use the modern API on every framework.
             </summary>
         </member>
