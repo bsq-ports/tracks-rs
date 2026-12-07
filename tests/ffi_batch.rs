@@ -145,6 +145,31 @@ fn path_values_batches_match_single_calls() {
 }
 
 #[test]
+fn definite_position_is_a_vec3() {
+    let mut context = BaseProviderContext::new();
+    let map = path_map(
+        cr#"{"definitePosition": [[0, 0, 0, 0], [0, 4, 0, 1]]}"#,
+        &mut context,
+    );
+    let mut out = [CPathPropertiesValues::default()];
+    unsafe {
+        path_properties_maps_get_values_batch(
+            [map.cast_const()].as_ptr(),
+            [0.5].as_ptr(),
+            1,
+            &context,
+            out.as_mut_ptr(),
+        );
+        path_properties_map_free(map);
+    }
+    assert!(out[0].definite_position.has_value);
+    assert_eq!(
+        vec3(out[0].definite_position.value),
+        vec3(glam::Vec3::new(0.0, 2.0, 0.0).into())
+    );
+}
+
+#[test]
 fn set_values_batch_sets_every_entry() {
     let mut context = BaseProviderContext::new();
     let names: [*const c_char; 4] = [

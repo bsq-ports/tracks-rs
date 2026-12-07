@@ -152,7 +152,7 @@ pub struct CPathPropertiesValues {
     pub scale: Vec3Option,
     pub local_rotation: QuatOption,
     pub local_position: Vec3Option,
-    pub definite_position: FloatOption,
+    pub definite_position: Vec3Option,
     pub dissolve: FloatOption,
     pub dissolve_arrow: FloatOption,
     pub cuttable: FloatOption,
