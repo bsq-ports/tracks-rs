@@ -32,6 +32,7 @@ For iOS, link `libtracks_rs.a` manually and define `TRACKS_RS_STATIC` in the pla
 
 ```csharp
 using TracksRs;
+using TracksRs.Unity;
 using UnityEngine;
 
 public sealed class TracksDemo : MonoBehaviour
@@ -57,9 +58,9 @@ public sealed class TracksDemo : MonoBehaviour
 
         var track = _holder.GetTrack(_trackKey);
         var values = track.GetValues();
-        if (values.LocalPosition is TracksVector3 position)
+        if (values.LocalPosition is { } position)
         {
-            transform.localPosition = new Vector3(position.X, position.Y, position.Z);
+            transform.localPosition = position.ToUnity();
         }
     }
 
@@ -80,8 +81,22 @@ using var points = Vector3PointDefinition.Parse(
     "[[0.0, 0.0, 0.0, 0.0], [1.0, 2.0, 3.0, 1.0]]", context);
 
 context.SetFloat("baseSongTime", 0.5f);
-TracksVector3 value = points.Interpolate(0.5f, context).AsVector3();
+System.Numerics.Vector3 value = points.Interpolate(0.5f, context).AsVector3();
 ```
+
+## Math types
+
+The library uses `System.Numerics.Vector3`, `Vector4` and `Quaternion`, so it has no Unity dependency. The package's `TracksRs.Unity` assembly converts to and from Unity's types:
+
+```csharp
+using TracksRs.Unity;
+
+transform.localPosition = values.LocalPosition.Value.ToUnity();   // System.Numerics -> UnityEngine
+context.SetVector3("baseHeadPosition", head.position.ToNumerics()); // UnityEngine -> System.Numerics
+material.color = values.Color.Value.ToUnityColor();
+```
+
+In files that also import `UnityEngine`, `Vector3` means Unity's type; write the library's as `System.Numerics.Vector3`, or let `var` and patterns such as `is { } position` infer it.
 
 JSON is passed to the native library as text and parsed there; invalid JSON throws `TracksException`. Beatmap events and path-property maps can be parsed the same way with `EventData.FromJson` and `PathPropertiesMap.Parse`.
 

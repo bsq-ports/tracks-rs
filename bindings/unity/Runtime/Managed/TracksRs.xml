@@ -26,13 +26,13 @@
         <member name="M:TracksRs.BaseProviderContext.SetFloat(System.String,System.Single)">
             <summary>Set a float base value.</summary>
         </member>
-        <member name="M:TracksRs.BaseProviderContext.SetVector3(System.String,TracksRs.TracksVector3)">
+        <member name="M:TracksRs.BaseProviderContext.SetVector3(System.String,System.Numerics.Vector3)">
             <summary>Set a Vector3 base value.</summary>
         </member>
-        <member name="M:TracksRs.BaseProviderContext.SetVector4(System.String,TracksRs.TracksVector4)">
+        <member name="M:TracksRs.BaseProviderContext.SetVector4(System.String,System.Numerics.Vector4)">
             <summary>Set a Vector4 base value.</summary>
         </member>
-        <member name="M:TracksRs.BaseProviderContext.SetQuaternion(System.String,TracksRs.TracksQuaternion)">
+        <member name="M:TracksRs.BaseProviderContext.SetQuaternion(System.String,System.Numerics.Quaternion)">
             <summary>Set a quaternion base value.</summary>
         </member>
         <member name="M:TracksRs.BaseProviderContext.GetValue(System.String)">
@@ -894,15 +894,6 @@
             <summary>
             Take the pending native error for the current thread without throwing.
             </summary>
-        </member>
-        <member name="T:TracksRs.TracksVector3">
-            <summary>Plain 3-component vector used by the bindings.</summary>
-        </member>
-        <member name="T:TracksRs.TracksVector4">
-            <summary>Plain 4-component vector used by the bindings.</summary>
-        </member>
-        <member name="T:TracksRs.TracksQuaternion">
-            <summary>Quaternion used by the bindings (x, y, z, w).</summary>
         </member>
         <member name="T:TracksRs.Easing">
             <summary>Easing functions exposed by the native library.</summary>

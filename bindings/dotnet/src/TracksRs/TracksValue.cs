@@ -1,5 +1,6 @@
 using System;
 using TracksRs.Interop;
+using System.Numerics;
 
 namespace TracksRs;
 
@@ -33,19 +34,19 @@ public readonly struct TracksValue : IEquatable<TracksValue>
     public static TracksValue FromFloat(float value) =>
         new TracksValue(TracksValueType.Float, value, 0f, 0f, 0f);
 
-    public static TracksValue FromVector3(TracksVector3 value) =>
+    public static TracksValue FromVector3(Vector3 value) =>
         new TracksValue(TracksValueType.Vector3, value.X, value.Y, value.Z, 0f);
 
-    public static TracksValue FromVector4(TracksVector4 value) =>
+    public static TracksValue FromVector4(Vector4 value) =>
         new TracksValue(TracksValueType.Vector4, value.X, value.Y, value.Z, value.W);
 
-    public static TracksValue FromQuaternion(TracksQuaternion value) =>
+    public static TracksValue FromQuaternion(Quaternion value) =>
         new TracksValue(TracksValueType.Quaternion, value.X, value.Y, value.Z, value.W);
 
     public static implicit operator TracksValue(float value) => FromFloat(value);
-    public static implicit operator TracksValue(TracksVector3 value) => FromVector3(value);
-    public static implicit operator TracksValue(TracksVector4 value) => FromVector4(value);
-    public static implicit operator TracksValue(TracksQuaternion value) => FromQuaternion(value);
+    public static implicit operator TracksValue(Vector3 value) => FromVector3(value);
+    public static implicit operator TracksValue(Vector4 value) => FromVector4(value);
+    public static implicit operator TracksValue(Quaternion value) => FromQuaternion(value);
 
     public float AsFloat()
     {
@@ -53,22 +54,22 @@ public readonly struct TracksValue : IEquatable<TracksValue>
         return _x;
     }
 
-    public TracksVector3 AsVector3()
+    public Vector3 AsVector3()
     {
         if (!IsVector3) throw new InvalidCastException($"Value is {Type}, not Vector3.");
-        return new TracksVector3(_x, _y, _z);
+        return new Vector3(_x, _y, _z);
     }
 
-    public TracksVector4 AsVector4()
+    public Vector4 AsVector4()
     {
         if (!IsVector4) throw new InvalidCastException($"Value is {Type}, not Vector4.");
-        return new TracksVector4(_x, _y, _z, _w);
+        return new Vector4(_x, _y, _z, _w);
     }
 
-    public TracksQuaternion AsQuaternion()
+    public Quaternion AsQuaternion()
     {
         if (!IsQuaternion) throw new InvalidCastException($"Value is {Type}, not Quaternion.");
-        return new TracksQuaternion(_x, _y, _z, _w);
+        return new Quaternion(_x, _y, _z, _w);
     }
 
     public bool TryAsFloat(out float value)
@@ -77,21 +78,21 @@ public readonly struct TracksValue : IEquatable<TracksValue>
         return IsFloat;
     }
 
-    public bool TryAsVector3(out TracksVector3 value)
+    public bool TryAsVector3(out Vector3 value)
     {
-        value = IsVector3 ? new TracksVector3(_x, _y, _z) : TracksVector3.Zero;
+        value = IsVector3 ? new Vector3(_x, _y, _z) : Vector3.Zero;
         return IsVector3;
     }
 
-    public bool TryAsVector4(out TracksVector4 value)
+    public bool TryAsVector4(out Vector4 value)
     {
-        value = IsVector4 ? new TracksVector4(_x, _y, _z, _w) : TracksVector4.Zero;
+        value = IsVector4 ? new Vector4(_x, _y, _z, _w) : Vector4.Zero;
         return IsVector4;
     }
 
-    public bool TryAsQuaternion(out TracksQuaternion value)
+    public bool TryAsQuaternion(out Quaternion value)
     {
-        value = IsQuaternion ? new TracksQuaternion(_x, _y, _z, _w) : TracksQuaternion.Identity;
+        value = IsQuaternion ? new Quaternion(_x, _y, _z, _w) : Quaternion.Identity;
         return IsQuaternion;
     }
 
@@ -103,7 +104,7 @@ public readonly struct TracksValue : IEquatable<TracksValue>
 
     public override int GetHashCode()
     {
-        return HashCode.Combine(Type, _x, _y, _z, _w);
+        return (Type, _x, _y, _z, _w).GetHashCode();
     }
 
     public static bool operator ==(TracksValue left, TracksValue right) => left.Equals(right);
@@ -125,9 +126,9 @@ public readonly struct TracksValue : IEquatable<TracksValue>
     {
         return value.Type switch
         {
-            NativeWrapBaseValueType.Vec3 => FromVector3(new TracksVector3(value.Vec3.X, value.Vec3.Y, value.Vec3.Z)),
-            NativeWrapBaseValueType.Quat => FromQuaternion(new TracksQuaternion(value.Quat.X, value.Quat.Y, value.Quat.Z, value.Quat.W)),
-            NativeWrapBaseValueType.Vec4 => FromVector4(new TracksVector4(value.Vec4.X, value.Vec4.Y, value.Vec4.Z, value.Vec4.W)),
+            NativeWrapBaseValueType.Vec3 => FromVector3(new Vector3(value.Vec3.X, value.Vec3.Y, value.Vec3.Z)),
+            NativeWrapBaseValueType.Quat => FromQuaternion(new Quaternion(value.Quat.X, value.Quat.Y, value.Quat.Z, value.Quat.W)),
+            NativeWrapBaseValueType.Vec4 => FromVector4(new Vector4(value.Vec4.X, value.Vec4.Y, value.Vec4.Z, value.Vec4.W)),
             NativeWrapBaseValueType.Float => FromFloat(value.Float),
             _ => new TracksValue(TracksValueType.Unknown, 0f, 0f, 0f, 0f),
         };

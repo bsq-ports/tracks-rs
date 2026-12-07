@@ -1,5 +1,6 @@
 using System;
 using TracksRs.Interop;
+using System.Numerics;
 
 #if NETSTANDARD2_0
 using ArgumentNullException = TracksRs.Compat.ArgumentNullExceptionCompat;
@@ -18,25 +19,25 @@ public readonly struct FloatInterpolationResult
 /// <summary>Result of interpolating a Vector3 point definition.</summary>
 public readonly struct Vector3InterpolationResult
 {
-    public readonly TracksVector3 Value;
+    public readonly Vector3 Value;
     public readonly bool IsLast;
-    public Vector3InterpolationResult(TracksVector3 value, bool isLast) { Value = value; IsLast = isLast; }
+    public Vector3InterpolationResult(Vector3 value, bool isLast) { Value = value; IsLast = isLast; }
 }
 
 /// <summary>Result of interpolating a Vector4 point definition.</summary>
 public readonly struct Vector4InterpolationResult
 {
-    public readonly TracksVector4 Value;
+    public readonly Vector4 Value;
     public readonly bool IsLast;
-    public Vector4InterpolationResult(TracksVector4 value, bool isLast) { Value = value; IsLast = isLast; }
+    public Vector4InterpolationResult(Vector4 value, bool isLast) { Value = value; IsLast = isLast; }
 }
 
 /// <summary>Result of interpolating a quaternion point definition.</summary>
 public readonly struct QuaternionInterpolationResult
 {
-    public readonly TracksQuaternion Value;
+    public readonly Quaternion Value;
     public readonly bool IsLast;
-    public QuaternionInterpolationResult(TracksQuaternion value, bool isLast) { Value = value; IsLast = isLast; }
+    public QuaternionInterpolationResult(Quaternion value, bool isLast) { Value = value; IsLast = isLast; }
 }
 
 /// <summary>
@@ -296,15 +297,15 @@ public sealed class Vector3PointDefinition : PointDefinition
         GC.KeepAlive(context);
         TracksRuntime.CheckError();
         return new Vector3InterpolationResult(
-            new TracksVector3(result.Value.X, result.Value.Y, result.Value.Z), result.IsLast != 0);
+            new Vector3(result.Value.X, result.Value.Y, result.Value.Z), result.IsLast != 0);
     }
 
     /// <summary>Sample the definition at many times at once.</summary>
-    public TracksVector3[] InterpolateBatch(float[] times, BaseProviderContext context)
+    public Vector3[] InterpolateBatch(float[] times, BaseProviderContext context)
     {
         ArgumentNullException.ThrowIfNull(times);
         ArgumentNullException.ThrowIfNull(context);
-        if (times.Length == 0) return Array.Empty<TracksVector3>();
+        if (times.Length == 0) return Array.Empty<Vector3>();
 
         var output = new NativeWrapVec3[times.Length];
         // `fixed` pins both arrays so the GC cannot move them while native code
@@ -323,10 +324,10 @@ public sealed class Vector3PointDefinition : PointDefinition
         }
         TracksRuntime.CheckError();
 
-        var result = new TracksVector3[output.Length];
+        var result = new Vector3[output.Length];
         for (var i = 0; i < output.Length; i++)
         {
-            result[i] = new TracksVector3(output[i].X, output[i].Y, output[i].Z);
+            result[i] = new Vector3(output[i].X, output[i].Y, output[i].Z);
         }
         return result;
     }
@@ -388,16 +389,16 @@ public sealed class Vector4PointDefinition : PointDefinition
         GC.KeepAlive(context);
         TracksRuntime.CheckError();
         return new Vector4InterpolationResult(
-            new TracksVector4(result.Value.X, result.Value.Y, result.Value.Z, result.Value.W),
+            new Vector4(result.Value.X, result.Value.Y, result.Value.Z, result.Value.W),
             result.IsLast != 0);
     }
 
     /// <summary>Sample the definition at many times at once.</summary>
-    public TracksVector4[] InterpolateBatch(float[] times, BaseProviderContext context)
+    public Vector4[] InterpolateBatch(float[] times, BaseProviderContext context)
     {
         ArgumentNullException.ThrowIfNull(times);
         ArgumentNullException.ThrowIfNull(context);
-        if (times.Length == 0) return Array.Empty<TracksVector4>();
+        if (times.Length == 0) return Array.Empty<Vector4>();
 
         var output = new NativeWrapVec4[times.Length];
         // `fixed` pins both arrays so the GC cannot move them while native code
@@ -416,10 +417,10 @@ public sealed class Vector4PointDefinition : PointDefinition
         }
         TracksRuntime.CheckError();
 
-        var result = new TracksVector4[output.Length];
+        var result = new Vector4[output.Length];
         for (var i = 0; i < output.Length; i++)
         {
-            result[i] = new TracksVector4(output[i].X, output[i].Y, output[i].Z, output[i].W);
+            result[i] = new Vector4(output[i].X, output[i].Y, output[i].Z, output[i].W);
         }
         return result;
     }
@@ -481,16 +482,16 @@ public sealed class QuaternionPointDefinition : PointDefinition
         GC.KeepAlive(context);
         TracksRuntime.CheckError();
         return new QuaternionInterpolationResult(
-            new TracksQuaternion(result.Value.X, result.Value.Y, result.Value.Z, result.Value.W),
+            new Quaternion(result.Value.X, result.Value.Y, result.Value.Z, result.Value.W),
             result.IsLast != 0);
     }
 
     /// <summary>Sample the definition at many times at once.</summary>
-    public TracksQuaternion[] InterpolateBatch(float[] times, BaseProviderContext context)
+    public Quaternion[] InterpolateBatch(float[] times, BaseProviderContext context)
     {
         ArgumentNullException.ThrowIfNull(times);
         ArgumentNullException.ThrowIfNull(context);
-        if (times.Length == 0) return Array.Empty<TracksQuaternion>();
+        if (times.Length == 0) return Array.Empty<Quaternion>();
 
         var output = new NativeWrapQuat[times.Length];
         // `fixed` pins both arrays so the GC cannot move them while native code
@@ -509,10 +510,10 @@ public sealed class QuaternionPointDefinition : PointDefinition
         }
         TracksRuntime.CheckError();
 
-        var result = new TracksQuaternion[output.Length];
+        var result = new Quaternion[output.Length];
         for (var i = 0; i < output.Length; i++)
         {
-            result[i] = new TracksQuaternion(output[i].X, output[i].Y, output[i].Z, output[i].W);
+            result[i] = new Quaternion(output[i].X, output[i].Y, output[i].Z, output[i].W);
         }
         return result;
     }

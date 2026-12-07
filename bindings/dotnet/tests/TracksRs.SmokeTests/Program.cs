@@ -1,4 +1,5 @@
 using System;
+using System.Numerics;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 
@@ -106,7 +107,7 @@ internal static class Program
             new Dictionary<string, TracksValueType> { ["myCustom"] = TracksValueType.Float });
 
         var offset = map.GetPathProperty(PropertyNames.OffsetPosition)!.Interpolate(0.5f, context);
-        Check(offset.HasValue && offset.Value.AsVector3() == new TracksVector3(0f, 5f, 0f), $"offset is {offset}");
+        Check(offset.HasValue && offset.Value.AsVector3() == new Vector3(0f, 5f, 0f), $"offset is {offset}");
         Check(map.GetPathProperty("offsetPosition") != null, "built-in by string id");
         Check(map.GetPathProperty(PropertyNames.Dissolve)!.Interpolate(0.5f, context) == null, "null value skipped");
 
@@ -129,10 +130,10 @@ internal static class Program
         Check(context.TryGetValue("baseSongTime", out var songTime), "baseSongTime exists");
         Check(songTime.IsFloat, "baseSongTime is a float");
 
-        context.SetVector3("baseHeadPosition", new TracksVector3(1f, 2f, 3f));
+        context.SetVector3("baseHeadPosition", new Vector3(1f, 2f, 3f));
         Check(context.GetType("baseHeadPosition") == TracksValueType.Vector3, "baseHeadPosition type");
         var head = context.GetValue("baseHeadPosition").AsVector3();
-        Check(head == new TracksVector3(1f, 2f, 3f), "baseHeadPosition round-trips");
+        Check(head == new Vector3(1f, 2f, 3f), "baseHeadPosition round-trips");
 
         var flattened = context.GetValues("baseHeadPosition");
         Check(flattened.Length == 3, $"flattened vector3 has {flattened.Length} components");
@@ -163,7 +164,7 @@ internal static class Program
         using var definition = Vector3PointDefinition.Parse("[[0.0, 0.0, 0.0, 0.0], [1.0, 2.0, 3.0, 1.0]]", context);
         Check(definition.Count == 2, "vector3 count");
         var value = definition.Interpolate(0.5f, context).AsVector3();
-        Check(value == new TracksVector3(0.5f, 1f, 1.5f), $"vector3 midpoint is {value}");
+        Check(value == new Vector3(0.5f, 1f, 1.5f), $"vector3 midpoint is {value}");
     }
 
     private static void QuaternionPointDefinitionTest()
@@ -172,7 +173,7 @@ internal static class Program
         using var definition = QuaternionPointDefinition.Parse("[[0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 1.0]]", context);
         Check(definition.Count == 2, "quaternion count");
         var value = definition.Interpolate(0.5f, context).AsQuaternion();
-        Check(value == TracksQuaternion.Identity, $"quaternion midpoint is {value}");
+        Check(value == Quaternion.Identity, $"quaternion midpoint is {value}");
     }
 
     private static void FloatBatchTest()
@@ -410,12 +411,12 @@ internal static class Program
         context.SetFloat("baseEnergy", 0.25f);
         using var batch = new BaseValueBatch("baseSongTime", "baseEnergy", "baseHeadPosition");
         batch[0] = 12.5f;
-        batch[2] = new TracksVector3(1f, 2f, 3f);
+        batch[2] = new Vector3(1f, 2f, 3f);
         context.SetValues(batch);
 
         Check(context.GetValue("baseSongTime").AsFloat() == 12.5f, "song time set");
         Check(context.GetValue("baseEnergy").AsFloat() == 0.25f, "unassigned slot is skipped");
-        Check(context.GetValue("baseHeadPosition").AsVector3() == new TracksVector3(1f, 2f, 3f), "vector set");
+        Check(context.GetValue("baseHeadPosition").AsVector3() == new Vector3(1f, 2f, 3f), "vector set");
         Check(batch[0].AsFloat() == 12.5f && batch.GetName(1) == "baseEnergy", "batch reads back");
 
         batch.Clear();

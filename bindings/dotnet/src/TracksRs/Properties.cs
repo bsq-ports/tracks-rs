@@ -2,6 +2,7 @@ using System;
 using System.Runtime.InteropServices;
 using System.Collections.Generic;
 using TracksRs.Interop;
+using System.Numerics;
 
 #if NETSTANDARD2_0
 using ArgumentNullException = TracksRs.Compat.ArgumentNullExceptionCompat;
@@ -246,18 +247,18 @@ public readonly struct TrackValues
 
     internal TrackValues(in NativeCPropertiesValues native) { _native = native; }
 
-    public TracksVector3? Position => ValueOptions.FromVec3(_native.Position);
-    public TracksVector3? OffsetPosition => ValueOptions.FromVec3(_native.OffsetPosition);
-    public TracksQuaternion? Rotation => ValueOptions.FromQuat(_native.Rotation);
-    public TracksQuaternion? OffsetRotation => ValueOptions.FromQuat(_native.OffsetRotation);
-    public TracksVector3? Scale => ValueOptions.FromVec3(_native.Scale);
-    public TracksQuaternion? LocalRotation => ValueOptions.FromQuat(_native.LocalRotation);
-    public TracksVector3? LocalPosition => ValueOptions.FromVec3(_native.LocalPosition);
+    public Vector3? Position => ValueOptions.FromVec3(_native.Position);
+    public Vector3? OffsetPosition => ValueOptions.FromVec3(_native.OffsetPosition);
+    public Quaternion? Rotation => ValueOptions.FromQuat(_native.Rotation);
+    public Quaternion? OffsetRotation => ValueOptions.FromQuat(_native.OffsetRotation);
+    public Vector3? Scale => ValueOptions.FromVec3(_native.Scale);
+    public Quaternion? LocalRotation => ValueOptions.FromQuat(_native.LocalRotation);
+    public Vector3? LocalPosition => ValueOptions.FromVec3(_native.LocalPosition);
     public float? Dissolve => ValueOptions.FromFloat(_native.Dissolve);
     public float? DissolveArrow => ValueOptions.FromFloat(_native.DissolveArrow);
     public float? Time => ValueOptions.FromFloat(_native.Time);
     public float? Cuttable => ValueOptions.FromFloat(_native.Cuttable);
-    public TracksVector4? Color => ValueOptions.FromVec4(_native.Color);
+    public Vector4? Color => ValueOptions.FromVec4(_native.Color);
     public float? Attentuation => ValueOptions.FromFloat(_native.Attentuation);
     public float? FogOffset => ValueOptions.FromFloat(_native.FogOffset);
     public float? HeightFogStartY => ValueOptions.FromFloat(_native.HeightFogStartY);
@@ -276,18 +277,18 @@ public readonly struct TrackPathValues
 
     internal TrackPathValues(in NativeCPathPropertiesValues native) { _native = native; }
 
-    public TracksVector3? Position => ValueOptions.FromVec3(_native.Position);
-    public TracksVector3? OffsetPosition => ValueOptions.FromVec3(_native.OffsetPosition);
-    public TracksQuaternion? Rotation => ValueOptions.FromQuat(_native.Rotation);
-    public TracksQuaternion? OffsetRotation => ValueOptions.FromQuat(_native.OffsetRotation);
-    public TracksVector3? Scale => ValueOptions.FromVec3(_native.Scale);
-    public TracksQuaternion? LocalRotation => ValueOptions.FromQuat(_native.LocalRotation);
-    public TracksVector3? LocalPosition => ValueOptions.FromVec3(_native.LocalPosition);
-    public TracksVector3? DefinitePosition => ValueOptions.FromVec3(_native.DefinitePosition);
+    public Vector3? Position => ValueOptions.FromVec3(_native.Position);
+    public Vector3? OffsetPosition => ValueOptions.FromVec3(_native.OffsetPosition);
+    public Quaternion? Rotation => ValueOptions.FromQuat(_native.Rotation);
+    public Quaternion? OffsetRotation => ValueOptions.FromQuat(_native.OffsetRotation);
+    public Vector3? Scale => ValueOptions.FromVec3(_native.Scale);
+    public Quaternion? LocalRotation => ValueOptions.FromQuat(_native.LocalRotation);
+    public Vector3? LocalPosition => ValueOptions.FromVec3(_native.LocalPosition);
+    public Vector3? DefinitePosition => ValueOptions.FromVec3(_native.DefinitePosition);
     public float? Dissolve => ValueOptions.FromFloat(_native.Dissolve);
     public float? DissolveArrow => ValueOptions.FromFloat(_native.DissolveArrow);
     public float? Cuttable => ValueOptions.FromFloat(_native.Cuttable);
-    public TracksVector4? Color => ValueOptions.FromVec4(_native.Color);
+    public Vector4? Color => ValueOptions.FromVec4(_native.Color);
 }
 
 /// <summary>

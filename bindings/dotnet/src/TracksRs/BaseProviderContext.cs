@@ -1,5 +1,6 @@
 using System;
 using TracksRs.Interop;
+using System.Numerics;
 
 #if NETSTANDARD2_0
 using ArgumentNullException = TracksRs.Compat.ArgumentNullExceptionCompat;
@@ -56,13 +57,13 @@ public sealed class BaseProviderContext : TracksNativeObject
     public void SetFloat(string name, float value) => SetValue(name, TracksValue.FromFloat(value));
 
     /// <summary>Set a Vector3 base value.</summary>
-    public void SetVector3(string name, TracksVector3 value) => SetValue(name, TracksValue.FromVector3(value));
+    public void SetVector3(string name, Vector3 value) => SetValue(name, TracksValue.FromVector3(value));
 
     /// <summary>Set a Vector4 base value.</summary>
-    public void SetVector4(string name, TracksVector4 value) => SetValue(name, TracksValue.FromVector4(value));
+    public void SetVector4(string name, Vector4 value) => SetValue(name, TracksValue.FromVector4(value));
 
     /// <summary>Set a quaternion base value.</summary>
-    public void SetQuaternion(string name, TracksQuaternion value) => SetValue(name, TracksValue.FromQuaternion(value));
+    public void SetQuaternion(string name, Quaternion value) => SetValue(name, TracksValue.FromQuaternion(value));
 
     /// <summary>
     /// Read a base value. Throws <see cref="TracksException"/> if the value is

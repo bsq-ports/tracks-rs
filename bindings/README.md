@@ -183,6 +183,7 @@ Objects are registered on their track with `Track.RegisterGameObject`, so the tr
 ```csharp
 using System.Collections.Generic;
 using TracksRs;
+using TracksRs.Unity; // ToUnity() / ToNumerics(), from the Unity package
 using UnityEngine;
 
 public sealed class MapAnimation : MonoBehaviour
@@ -223,10 +224,8 @@ public sealed class MapAnimation : MonoBehaviour
     private void Update()
     {
         // Several base values change every frame, so set them in one call (see BaseValueBatch).
-        var p = head.position;
-        var r = head.rotation;
-        _bases[0] = new TracksVector3(p.x, p.y, p.z);
-        _bases[1] = new TracksQuaternion(r.x, r.y, r.z, r.w);
+        _bases[0] = head.position.ToNumerics();
+        _bases[1] = head.rotation.ToNumerics();
         _animator.Context.SetValues(_bases);
 
         _animator.Seek(song.time);
@@ -241,13 +240,13 @@ public sealed class MapAnimation : MonoBehaviour
             for (var j = 0; j < count; j++)
             {
                 var target = _objects[j];
-                if (values.OffsetPosition is TracksVector3 v)
+                if (values.OffsetPosition is { } position)
                 {
-                    target.localPosition = new Vector3(v.X, v.Y, v.Z);
+                    target.localPosition = position.ToUnity();
                 }
-                if (values.LocalRotation is TracksQuaternion q)
+                if (values.LocalRotation is { } rotation)
                 {
-                    target.localRotation = new Quaternion(q.X, q.Y, q.Z, q.W);
+                    target.localRotation = rotation.ToUnity();
                 }
             }
         }

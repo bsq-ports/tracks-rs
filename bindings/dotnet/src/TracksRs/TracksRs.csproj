@@ -31,6 +31,12 @@
     <EnablePackageValidation>false</EnablePackageValidation>
   </PropertyGroup>
 
+  <!-- System.Numerics.Vector3/Vector4/Quaternion: built into .NET Core, a package on .NET Standard 2.0.
+       Unity's Mono ships this assembly, so the Unity package does not bundle it. -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
+    <PackageReference Include="System.Numerics.Vectors" Version="4.5.0" />
+  </ItemGroup>
+
   <ItemGroup>
     <None Include="runtimes/**" Pack="true" PackagePath="runtimes/" Visible="false" />
     <None Include="../../README.md" Pack="true" PackagePath="/" Visible="false" />
