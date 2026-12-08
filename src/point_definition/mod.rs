@@ -26,7 +26,7 @@ use crate::base_value::WrapBaseValueType;
 use crate::modifiers::ModifierLike;
 use crate::point_data::PointDataLike;
 use crate::point_definition::point_helpers::json::FlagLike;
-use crate::providers::{r#static, ValueProvider};
+use crate::providers::ValueProvider;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub enum GroupType {
@@ -269,7 +269,7 @@ where
             // for crate_point_data to work.
             match values.last_mut() {
                 Some(ValueProvider::Static(s)) => s.values.push(time),
-                _ => values.push(ValueProvider::Static(r#static::StaticValues::new(vec![time], false))),
+                _ => {},//values.push(ValueProvider::Static(r#static::StaticValues::new(vec![time], false))),
             }
             let modifiers = point
                 .modifiers()
@@ -378,6 +378,7 @@ mod point_helpers {
     }
     /// Helper type since a single-point has a different
     /// type from a point in a list. (explicit time vs implicit)
+    #[derive(Debug)]
     pub(crate) enum Point<'p> {
         Single(&'p SinglePointDef),
         Full(&'p PointDef),

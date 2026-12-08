@@ -356,12 +356,12 @@ mod mapping_data {
         ) -> Result<Self, String> {
             let value = match value {
                 PointDefinition::Reference(name) => {
-                    let Some(concrete) = named_point_defs.get(name.as_str()) else {
+                    let Some(keyframes) = named_point_defs.get(name.as_str()) else {
                         return Err(format!("named point definition '{name}' not found"));
                     };
-                    concrete.as_concrete_ref()
+                    keyframes.as_keyframes_ref()
                 }
-                _ => value.as_concrete_ref().unwrap() // Reference is the only invalid state for unwrapping
+                _ => value.as_keyframes_ref().unwrap() // Reference is the only invalid state for unwrapping
             };
             Self::from_keyframes_as_type(value, ty, context)
         }

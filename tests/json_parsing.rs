@@ -1,5 +1,4 @@
 use ahash::HashMap;
-use serde::de::IntoDeserializer;
 use serde_json::json;
 use tracks_rs::{
     animation::track::PathPropertiesMap,
@@ -184,7 +183,7 @@ fn parses_vector3_from_smoothed_and_swizzled_base_provider() {
     );
 
     let definition =
-        Vector3PointDefinition::parse(json!([["baseHeadPosition.zyx.s0_5"]]), &mut context);
+        Vector3PointDefinition::parse(json!(["baseHeadPosition.zyx.s0_5"]), &mut context);
     assert!(definition.has_base_provider());
 
     // Advance smoothing by delta=1.0 with multiplier 0.5.
@@ -204,7 +203,7 @@ fn parses_vector4_with_base_provider_modifier_op_mul() {
     );
 
     let definition = Vector4PointDefinition::parse(
-        json!([["baseNote0Color", [0.5, 0.25, 2.0, 1.0, "opMul"]]]),
+        json!(["baseNote0Color", [0.5, 0.25, 2.0, 1.0, "opMul"]]),
         &mut context,
     );
     assert!(definition.has_base_provider());
@@ -220,7 +219,7 @@ fn parses_float_from_smoothed_and_swizzled_base_provider() {
     context.set_values("baseSongTime", BaseValue::from(2.0_f32));
 
     let definition =
-        BasicPointDefinition::<f32>::parse(json!([["baseSongTime.x.s0_5"]]), &mut context);
+        BasicPointDefinition::<f32>::parse(json!(["baseSongTime.x.s0_5"]), &mut context);
     assert!(definition.has_base_provider());
 
     // Advance smoothing by delta=1.0 with multiplier 0.5.
@@ -239,7 +238,7 @@ fn parses_quaternion_from_smoothed_base_provider() {
     context.set_values("baseHeadRotation", BaseValue::from(target_quat));
 
     let definition =
-        QuaternionPointDefinition::parse(json!([["baseHeadRotation.s1"]]), &mut context);
+        QuaternionPointDefinition::parse(json!(["baseHeadRotation.s1"]), &mut context);
     assert!(definition.has_base_provider());
 
     // Advance smoothing fully so provider reaches target quaternion.
@@ -263,7 +262,7 @@ fn parses_quaternion_from_smoothed_base_provider_s10() {
     context.set_values("baseHeadRotation", BaseValue::from(target_quat));
 
     let definition =
-        QuaternionPointDefinition::parse(json!([["baseHeadRotation.s10"]]), &mut context);
+        QuaternionPointDefinition::parse(json!(["baseHeadRotation.s10"]), &mut context);
     assert!(definition.has_base_provider());
 
     // With multiplier 10 and delta=1.0 this should advance fully to the target
@@ -287,7 +286,7 @@ fn parses_vector3_from_smoothed_base_provider_s10() {
         BaseValue::from(glam::Vec3::new(10.0, 20.0, 30.0)),
     );
 
-    let definition = Vector3PointDefinition::parse(json!([["baseHeadPosition.s10"]]), &mut context);
+    let definition = Vector3PointDefinition::parse(json!(["baseHeadPosition.s10"]), &mut context);
     assert!(definition.has_base_provider());
 
     // With multiplier 10 and delta=1.0 this should advance fully to the target
@@ -384,7 +383,7 @@ fn panics_when_vec3_modifier_receives_extra_scalar_from_base_head_s10() {
     // `baseHeadPosition.s10` is a smooth provider specifier. Adding a scalar makes the
     // modifier payload expand to 4 numbers, which currently trips the vec3 arity assert.
     let _definition = Vector3PointDefinition::parse(
-        json!([[0.0, 0.0, 0.0, ["baseHeadPosition.s10", 1.0, "opMul"]]]),
+        json!([0.0, 0.0, 0.0, ["baseHeadPosition.s10", 1.0, "opMul"]]),
         &mut context,
     );
 }
@@ -398,7 +397,7 @@ fn parses_vec3_modifier_from_base_head_s10_without_panicking() {
     );
 
     let definition = Vector3PointDefinition::parse(
-        json!([[1.0, 1.0, 1.0, ["baseHeadPosition.s10", "opMul"]]]),
+        json!([1.0, 1.0, 1.0, ["baseHeadPosition.s10", "opMul"]]),
         &mut context,
     );
     assert!(definition.has_base_provider());
@@ -422,7 +421,7 @@ fn panics_when_float_modifier_receives_vec3_from_base_head_s10() {
     // A float modifier cannot accept the 3-component smooth provider produced by
     // `baseHeadPosition.s10`, so this should continue to fail fast.
     let _definition = BasicPointDefinition::<f32>::parse(
-        json!([[0.0, ["baseHeadPosition.s10", "opMul"]]]),
+        json!([0.0, ["baseHeadPosition.s10", "opMul"]]),
         &mut context,
     );
 }
