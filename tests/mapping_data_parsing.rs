@@ -4,6 +4,7 @@ use bs_mapping_data::animation_v3::AnimationV3;
 use serde_json::json;
 use tracks_rs::animation::track::PathPropertiesMap;
 use tracks_rs::base_value::BaseValue;
+use tracks_rs::point_data::PointDataLike;
 use tracks_rs::point_definition::basic_point_definition::BasicPointDefinition;
 use tracks_rs::point_definition::{PointDefinitionLike, Vector4PointDefinition};
 use tracks_rs::point_definition::quaternion_point_definition::QuaternionPointDefinition;
@@ -223,11 +224,12 @@ fn mapping_data_parses_vector4_with_base_provider_modifier_op_mul() {
         points.as_keyframes_ref(),
         &mut context,
     );
+    assert_eq!(definition.get_points()[0].get_time(), 0.0);
     assert!(definition.has_base_provider());
 
     let (value, is_last) = definition.interpolate(0.0, &context);
     assert_eq!(value, glam::Vec4::new(0.5, 0.125, 0.5, 1.0));
-    assert!(!is_last);
+    assert!(is_last);
 }
 
 #[test]
@@ -448,13 +450,14 @@ fn mapping_data_parses_vec3_modifier_from_base_head_s10_without_panicking() {
         point.as_keyframes_ref(),
         &mut context,
     );
+    assert_eq!(definition.get_points()[0].get_time(), 0.0);
     assert!(definition.has_base_provider());
 
     context.update_providers(1.0);
 
     let (value, is_last) = definition.interpolate(0.0, &context);
     assert_eq!(value, glam::Vec3::new(10.0, 20.0, 30.0));
-    assert!(!is_last);
+    assert!(is_last);
 }
 
 #[test]

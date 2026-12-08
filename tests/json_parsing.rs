@@ -11,6 +11,7 @@ use tracks_rs::{
     },
     quaternion_utils::QuaternionUtilsExt,
 };
+use tracks_rs::point_data::PointDataLike;
 
 #[test]
 fn deserializes_path_properties_map() {
@@ -206,11 +207,13 @@ fn parses_vector4_with_base_provider_modifier_op_mul() {
         json!(["baseNote0Color", [0.5, 0.25, 2.0, 1.0, "opMul"]]),
         &mut context,
     );
+
+    assert_eq!(definition.get_points()[0].get_time(), 0.0);
     assert!(definition.has_base_provider());
 
     let (value, is_last) = definition.interpolate(0.0, &context);
     assert_eq!(value, glam::Vec4::new(0.5, 0.125, 0.5, 1.0));
-    assert!(!is_last);
+    assert!(is_last);
 }
 
 #[test]
@@ -400,13 +403,15 @@ fn parses_vec3_modifier_from_base_head_s10_without_panicking() {
         json!([1.0, 1.0, 1.0, ["baseHeadPosition.s10", "opMul"]]),
         &mut context,
     );
+
+    assert_eq!(definition.get_points()[0].get_time(), 0.0);
     assert!(definition.has_base_provider());
 
     context.update_providers(1.0);
 
     let (value, is_last) = definition.interpolate(0.0, &context);
     assert_eq!(value, glam::Vec3::new(10.0, 20.0, 30.0));
-    assert!(!is_last);
+    assert!(is_last);
 }
 
 #[test]

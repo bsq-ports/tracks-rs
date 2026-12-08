@@ -269,7 +269,7 @@ where
             // for crate_point_data to work.
             match values.last_mut() {
                 Some(ValueProvider::Static(s)) => s.values.push(time),
-                _ => {},//values.push(ValueProvider::Static(r#static::StaticValues::new(vec![time], false))),
+                _ => values.push(ValueProvider::Static(crate::providers::r#static::StaticValues::new(smallvec![time], false))),
             }
             let modifiers = point
                 .modifiers()
