@@ -147,8 +147,8 @@ fn close_json(result: &mut SmallVec<[ValueProvider; 1]>, raw_values: &[&JsonValu
 pub fn load_values(
     value: &[PointValue],
     context: &mut BaseProviderContext,
-) -> Vec<ValueProvider> {
-    let mut result = Vec::new();
+) -> SmallVec<[ValueProvider; 1]> {
+    let mut result = Default::default();
     let mut start = 0;
     for (i, v) in value.iter().enumerate() {
         if let PointValue::String(s) = v {
@@ -162,7 +162,7 @@ pub fn load_values(
     result
 }
 
-fn close(result: &mut Vec<ValueProvider>, raw_values: &[PointValue], open: usize, end: usize) {
+fn close(result: &mut SmallVec<[ValueProvider; 1]>, raw_values: &[PointValue], open: usize, end: usize) {
     use r#static::StaticValues;
     
     if end <= open {

@@ -223,7 +223,7 @@ where
             .collect();
 
         Self::create_modifier(
-            values.into(),
+            values,
             modifiers,
             raw.operation,
             context,
@@ -278,7 +278,7 @@ where
                 .collect();
 
             let point_data = Self::create_point_data(
-                values.into(),
+                values,
                 modifiers,
                 flags,
                 easing,
