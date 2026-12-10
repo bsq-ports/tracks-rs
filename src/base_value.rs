@@ -31,12 +31,12 @@ impl Default for BaseValue {
 #[repr(u8)]
 #[derive(Copy, Clone, PartialEq, PartialOrd, Eq, Hash, Ord, Debug, Default)]
 pub enum WrapBaseValueType {
+    Float = 3,
+    Vec3 = 0,
+    Vec4 = 2,
+    Quat = 1,
     #[default]
     Unknown = u8::MAX,
-    Vec3 = 0,
-    Quat = 1,
-    Vec4 = 2,
-    Float = 3,
 }
 
 impl BaseValue {

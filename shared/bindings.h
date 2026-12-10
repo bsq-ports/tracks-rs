@@ -15,11 +15,11 @@ enum WrapBaseValueType
   : uint8_t
 #endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
  {
-  Unknown = UINT8_MAX,
-  Vec3 = 0,
-  Quat = 1,
-  Vec4 = 2,
   Float = 3,
+  Vec3 = 0,
+  Vec4 = 2,
+  Quat = 1,
+  Unknown = UINT8_MAX,
 };
 #ifndef __cplusplus
 #if __STDC_VERSION__ >= 202311L

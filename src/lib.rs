@@ -31,7 +31,6 @@ pub mod test_helpers;
 
 pub mod animation;
 pub mod base_provider_context;
-pub mod easings;
 pub mod modifiers;
 pub mod point_data;
 pub mod point_definition;
@@ -52,8 +51,10 @@ pub mod prelude {
     pub use crate::point_definition::PointDefinitionLike;
     #[cfg(feature = "json")]
     pub use crate::providers::deserialize_values;
+    pub use crate::providers::load_values;
     pub use crate::providers::{AbstractValueProvider, UpdateableValues, ValueProvider};
 
-    pub use crate::easings::functions::Functions;
+    pub use bs_mapping_data;
+    pub use bs_mapping_data::easing::NoodleEasing;
     pub use crate::modifiers::base_modifier::BaseModifier;
 }

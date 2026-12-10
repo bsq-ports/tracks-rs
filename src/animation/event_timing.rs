@@ -1,4 +1,5 @@
-use crate::{easings::functions::Functions, time_types::SongTime};
+use bs_mapping_data::easing::{EasingFunction, NoodleEasing};
+use crate::time_types::SongTime;
 
 /// When an event runs on the song clock and how its progress is eased.
 ///
@@ -19,7 +20,7 @@ use crate::{easings::functions::Functions, time_types::SongTime};
 pub(crate) struct EventTiming {
     pub start_song_time: SongTime,
     pub duration_song_time: SongTime,
-    pub easing: Functions,
+    pub easing: NoodleEasing,
 }
 
 impl EventTiming {
@@ -123,7 +124,7 @@ mod tests {
         EventTiming {
             start_song_time: SongTime::new(10.0),
             duration_song_time: SongTime::new(2.0),
-            easing: Functions::EaseLinear,
+            easing: NoodleEasing::EaseLinear,
         }
     }
 

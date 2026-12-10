@@ -1,16 +1,13 @@
 use std::rc::Rc;
-
+use bs_mapping_data::animation::{ModifierOperation, PointFlag, Spline};
+use bs_mapping_data::easing::NoodleEasing;
 use glam::{Quat, Vec3, vec3};
 use smallvec::SmallVec;
 
 use crate::{
     base_provider_context::BaseProviderContext,
     base_value::WrapBaseValueType,
-    easings::functions::Functions,
-    modifiers::{
-        operation::Operation,
-        quaternion_modifier::{QuaternionModifier, QuaternionValues},
-    },
+    modifiers::quaternion_modifier::{QuaternionModifier, QuaternionValues},
     point_data::{PointDataLike, quaternion_point_data::QuaternionPointData},
     prelude::{AbstractValueProvider, ValueProvider},
     quaternion_utils::QuaternionUtilsExt,
@@ -36,14 +33,24 @@ impl PointDefinitionLike<Quat> for QuaternionPointDefinition {
         self.points.iter().any(PointDataLike::has_base_provider)
     }
 
-    fn get_type(&self) -> WrapBaseValueType {
-        WrapBaseValueType::Quat
+    fn interpolate_points(
+        &self,
+        l: &Self::PointData,
+        r: &Self::PointData,
+        _l_index: usize,
+        _r_index: usize,
+        time: f32,
+        context: &BaseProviderContext,
+    ) -> Quat {
+        let point_l = PointDataLike::get_point(l, context);
+        let point_r = PointDataLike::get_point(r, context);
+        point_l.slerp(point_r, time)
     }
 
     fn create_modifier(
         values: SmallVec<[ValueProvider; 1]>,
         modifiers: Vec<Self::Modifier>,
-        operation: Operation,
+        operation: ModifierOperation,
         context: &BaseProviderContext,
     ) -> Self::Modifier {
         // values are stored as euler angles in the point definition,
@@ -70,9 +77,10 @@ impl PointDefinitionLike<Quat> for QuaternionPointDefinition {
 
     fn create_point_data(
         values: SmallVec<[ValueProvider; 1]>,
-        _flags: Vec<String>,
         modifiers: Vec<Self::Modifier>,
-        easing: Functions,
+        _flags: &[PointFlag],
+        easing: NoodleEasing,
+        _spline: Option<&Spline>,
         context: &BaseProviderContext,
     ) -> Self::PointData {
         let (base_values, time) = match values.as_slice() {
@@ -102,22 +110,12 @@ impl PointDefinitionLike<Quat> for QuaternionPointDefinition {
         QuaternionPointData::new(base_values, time, modifiers, easing)
     }
 
-    fn interpolate_points(
-        &self,
-        l: &Self::PointData,
-        r: &Self::PointData,
-        _l_index: usize,
-        _r_index: usize,
-        time: f32,
-        context: &BaseProviderContext,
-    ) -> Quat {
-        let point_l = PointDataLike::get_point(l, context);
-        let point_r = PointDataLike::get_point(r, context);
-        point_l.slerp(point_r, time)
-    }
-
     fn get_points(&self) -> &[Self::PointData] {
         &self.points
+    }
+
+    fn get_type(&self) -> WrapBaseValueType {
+        WrapBaseValueType::Quat
     }
 
     fn new(points: Vec<Self::PointData>) -> Self {
@@ -237,25 +235,25 @@ mod tests {
             QuaternionValues::Static(Vec3::new(0.0, 0.0, 0.0), q0),
             0.0,
             vec![],
-            Functions::EaseLinear,
+            NoodleEasing::EaseLinear,
         );
         let p1 = QuaternionPointData::new(
             QuaternionValues::Static(Vec3::new(0.0, 0.0, 0.0), q1),
             0.1,
             vec![],
-            Functions::EaseLinear,
+            NoodleEasing::EaseLinear,
         );
         let p2 = QuaternionPointData::new(
             QuaternionValues::Static(Vec3::new(0.0, -90.0, 0.0), q2),
             0.2,
             vec![],
-            Functions::EaseLinear,
+            NoodleEasing::EaseLinear,
         );
         let p3 = QuaternionPointData::new(
             QuaternionValues::Static(Vec3::new(-90.0, -90.0, 0.0), q3),
             0.3,
             vec![],
-            Functions::EaseLinear,
+            NoodleEasing::EaseLinear,
         );
 
         let def = QuaternionPointDefinition::new(vec![p0, p1, p2, p3]);

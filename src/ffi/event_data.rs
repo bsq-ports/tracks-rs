@@ -1,9 +1,8 @@
 use std::ffi::{CStr, c_char};
 use std::ptr;
-
+use bs_mapping_data::easing::NoodleEasing;
 use crate::animation::events::{EventData, EventType};
 use crate::animation::track::{PathPropertyHandle, PropertyNames, ValuePropertyHandle};
-use crate::easings::functions::Functions;
 use crate::ffi::track::TrackKeyFFI;
 use crate::point_definition::base_point_definition::BasePointDefinition;
 
@@ -12,7 +11,7 @@ use crate::point_definition::base_point_definition::BasePointDefinition;
 pub struct CEventData {
     /// duration in beats
     pub raw_duration: f32,
-    pub easing: Functions,
+    pub easing: NoodleEasing,
     pub repeat: u32,
     /// start time on the song clock, in seconds
     pub start_time: f32,
