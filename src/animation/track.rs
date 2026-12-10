@@ -486,9 +486,9 @@ impl FromStr for PropertyNames {
             V2_CUTTABLE => Ok(PropertyNames::Cuttable),
             V2_COLOR => Ok(PropertyNames::Color),
             V2_ATTENTUATION => Ok(PropertyNames::Attentuation),
-            V2_FOG_OFFSET => Ok(PropertyNames::FogOffset),
-            V2_HEIGHT_FOG_START_Y => Ok(PropertyNames::HeightFogStartY),
-            V2_HEIGHT_FOG_HEIGHT => Ok(PropertyNames::HeightFogHeight),
+            V2_FOG_OFFSET | "_offset" => Ok(PropertyNames::FogOffset),
+            V2_HEIGHT_FOG_START_Y | "_startY" => Ok(PropertyNames::HeightFogStartY),
+            V2_HEIGHT_FOG_HEIGHT | "_height" => Ok(PropertyNames::HeightFogHeight),
 
             _ => Err(()),
         }
@@ -786,6 +786,26 @@ mod tests {
         assert_eq!(pcolor.to_string(), COLOR);
         let pcolor_v2 = PropertyNames::from_str(V2_COLOR).expect("V2_COLOR should parse");
         assert_eq!(pcolor_v2.to_string(), COLOR);
+    }
+
+    #[test]
+    fn legacy_fog_property_names() {
+        for (legacy, alias, expected) in [
+            ("_offset", V2_FOG_OFFSET, PropertyNames::FogOffset),
+            (
+                "_startY",
+                V2_HEIGHT_FOG_START_Y,
+                PropertyNames::HeightFogStartY,
+            ),
+            (
+                "_height",
+                V2_HEIGHT_FOG_HEIGHT,
+                PropertyNames::HeightFogHeight,
+            ),
+        ] {
+            assert_eq!(PropertyNames::from_str(legacy), Ok(expected));
+            assert_eq!(PropertyNames::from_str(alias), Ok(expected));
+        }
     }
 
     #[test]
