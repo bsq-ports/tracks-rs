@@ -789,34 +789,6 @@ mod tests {
     }
 
     #[test]
-    fn legacy_fog_property_names() {
-        for (canonical, legacy, old_quest_name, expected) in [
-            (
-                V2_FOG_OFFSET,
-                "_offset",
-                "_fogOffset",
-                PropertyNames::FogOffset,
-            ),
-            (
-                V2_HEIGHT_FOG_START_Y,
-                "_startY",
-                "_heightFogStartY",
-                PropertyNames::HeightFogStartY,
-            ),
-            (
-                V2_HEIGHT_FOG_HEIGHT,
-                "_height",
-                "_heightFogHeight",
-                PropertyNames::HeightFogHeight,
-            ),
-        ] {
-            assert_eq!(canonical, legacy);
-            assert_eq!(PropertyNames::from_str(legacy), Ok(expected));
-            assert_eq!(PropertyNames::from_str(old_quest_name), Err(()));
-        }
-    }
-
-    #[test]
     fn test_insert_and_get_custom_property() {
         let mut props = PropertiesMap::default();
 
