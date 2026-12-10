@@ -42,9 +42,9 @@ pub const V2_TIME: &str = "_time";
 pub const V2_CUTTABLE: &str = "_cuttable";
 pub const V2_COLOR: &str = "_color";
 pub const V2_ATTENTUATION: &str = "_attenuation";
-pub const V2_FOG_OFFSET: &str = "_fogOffset";
-pub const V2_HEIGHT_FOG_START_Y: &str = "_heightFogStartY";
-pub const V2_HEIGHT_FOG_HEIGHT: &str = "_heightFogHeight";
+pub const V2_FOG_OFFSET: &str = "_offset";
+pub const V2_HEIGHT_FOG_START_Y: &str = "_startY";
+pub const V2_HEIGHT_FOG_HEIGHT: &str = "_height";
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd)]
 pub enum ValuePropertyHandle {
@@ -486,9 +486,9 @@ impl FromStr for PropertyNames {
             V2_CUTTABLE => Ok(PropertyNames::Cuttable),
             V2_COLOR => Ok(PropertyNames::Color),
             V2_ATTENTUATION => Ok(PropertyNames::Attentuation),
-            V2_FOG_OFFSET | "_offset" => Ok(PropertyNames::FogOffset),
-            V2_HEIGHT_FOG_START_Y | "_startY" => Ok(PropertyNames::HeightFogStartY),
-            V2_HEIGHT_FOG_HEIGHT | "_height" => Ok(PropertyNames::HeightFogHeight),
+            V2_FOG_OFFSET | "_fogOffset" => Ok(PropertyNames::FogOffset),
+            V2_HEIGHT_FOG_START_Y | "_heightFogStartY" => Ok(PropertyNames::HeightFogStartY),
+            V2_HEIGHT_FOG_HEIGHT | "_heightFogHeight" => Ok(PropertyNames::HeightFogHeight),
 
             _ => Err(()),
         }
@@ -790,19 +790,27 @@ mod tests {
 
     #[test]
     fn legacy_fog_property_names() {
-        for (legacy, alias, expected) in [
-            ("_offset", V2_FOG_OFFSET, PropertyNames::FogOffset),
+        for (canonical, legacy, alias, expected) in [
             (
-                "_startY",
+                V2_FOG_OFFSET,
+                "_offset",
+                "_fogOffset",
+                PropertyNames::FogOffset,
+            ),
+            (
                 V2_HEIGHT_FOG_START_Y,
+                "_startY",
+                "_heightFogStartY",
                 PropertyNames::HeightFogStartY,
             ),
             (
-                "_height",
                 V2_HEIGHT_FOG_HEIGHT,
+                "_height",
+                "_heightFogHeight",
                 PropertyNames::HeightFogHeight,
             ),
         ] {
+            assert_eq!(canonical, legacy);
             assert_eq!(PropertyNames::from_str(legacy), Ok(expected));
             assert_eq!(PropertyNames::from_str(alias), Ok(expected));
         }
