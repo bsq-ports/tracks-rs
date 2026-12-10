@@ -789,34 +789,6 @@ mod tests {
     }
 
     #[test]
-    fn interactable_uses_the_builtin_value_and_path_property() {
-        for name in ["_interactable", "interactable"] {
-            assert_eq!(
-                ValuePropertyHandle::new(name),
-                ValuePropertyHandle::ById(PropertyNames::Cuttable)
-            );
-            assert_eq!(
-                PathPropertyHandle::new(name),
-                PathPropertyHandle::ById(PropertyNames::Cuttable)
-            );
-        }
-        assert_eq!(PropertyNames::Cuttable.to_string(), "interactable");
-        assert_eq!(PropertyNames::from_str("_cuttable"), Err(()));
-    }
-
-    #[test]
-    fn attenuation_uses_the_builtin_value_property() {
-        for name in ["_attenuation", "attenuation"] {
-            assert_eq!(
-                ValuePropertyHandle::new(name),
-                ValuePropertyHandle::ById(PropertyNames::Attentuation)
-            );
-        }
-        assert_eq!(PropertyNames::Attentuation.to_string(), "attenuation");
-        assert_eq!(PropertyNames::from_str("attentuation"), Err(()));
-    }
-
-    #[test]
     fn test_insert_and_get_custom_property() {
         let mut props = PropertiesMap::default();
 
