@@ -486,9 +486,9 @@ impl FromStr for PropertyNames {
             V2_CUTTABLE => Ok(PropertyNames::Cuttable),
             V2_COLOR => Ok(PropertyNames::Color),
             V2_ATTENTUATION => Ok(PropertyNames::Attentuation),
-            V2_FOG_OFFSET | "_fogOffset" => Ok(PropertyNames::FogOffset),
-            V2_HEIGHT_FOG_START_Y | "_heightFogStartY" => Ok(PropertyNames::HeightFogStartY),
-            V2_HEIGHT_FOG_HEIGHT | "_heightFogHeight" => Ok(PropertyNames::HeightFogHeight),
+            V2_FOG_OFFSET => Ok(PropertyNames::FogOffset),
+            V2_HEIGHT_FOG_START_Y => Ok(PropertyNames::HeightFogStartY),
+            V2_HEIGHT_FOG_HEIGHT => Ok(PropertyNames::HeightFogHeight),
 
             _ => Err(()),
         }
@@ -790,7 +790,7 @@ mod tests {
 
     #[test]
     fn legacy_fog_property_names() {
-        for (canonical, legacy, alias, expected) in [
+        for (canonical, legacy, old_quest_name, expected) in [
             (
                 V2_FOG_OFFSET,
                 "_offset",
@@ -812,7 +812,7 @@ mod tests {
         ] {
             assert_eq!(canonical, legacy);
             assert_eq!(PropertyNames::from_str(legacy), Ok(expected));
-            assert_eq!(PropertyNames::from_str(alias), Ok(expected));
+            assert_eq!(PropertyNames::from_str(old_quest_name), Err(()));
         }
     }
 
