@@ -1,10 +1,14 @@
 use std::{fmt::Display, rc::Rc, str::FromStr};
 use std::fmt::Formatter;
+use ahash::HashMap;
+use bs_mapping_data::animation::{Animation, PointDefinitionKeyframes, PointDefinition};
 use crate::{
     animation::property::{PathProperty, ValueProperty},
     base_value::WrapBaseValueType,
 };
-
+use crate::point_definition::base_point_definition::BasePointDefinition;
+use crate::point_definition::PointDefinitionLike;
+use crate::prelude::BaseProviderContext;
 use super::game_object::GameObject;
 
 // Define constants for property names
@@ -24,7 +28,7 @@ pub const TIME: &str = "time";
 pub const INTERACTABLE: &str = "interactable";
 
 pub const COLOR: &str = "color";
-pub const ATTENTUATION: &str = "attentuation";
+pub const ATTENUATION: &str = "attenuation";
 pub const FOG_OFFSET: &str = "fogOffset";
 pub const HEIGHT_FOG_START_Y: &str = "heightFogStartY";
 pub const HEIGHT_FOG_HEIGHT: &str = "heightFogHeight";
@@ -148,7 +152,7 @@ pub struct PropertiesMap {
 
     // Chroma
     pub color: ValueProperty,
-    pub attentuation: ValueProperty,       // PropertyType::linear
+    pub attenuation: ValueProperty,        // PropertyType::linear
     pub fog_offset: ValueProperty,         // PropertyType::linear
     pub height_fog_start_y: ValueProperty, // PropertyType::linear
     pub height_fog_height: ValueProperty,  // PropertyType::linear
@@ -255,7 +259,7 @@ impl Default for PropertiesMap {
             time: ValueProperty::empty(WrapBaseValueType::Float),
             cuttable: ValueProperty::empty(WrapBaseValueType::Float),
             color: ValueProperty::empty(WrapBaseValueType::Vec4),
-            attentuation: ValueProperty::empty(WrapBaseValueType::Float),
+            attenuation: ValueProperty::empty(WrapBaseValueType::Float),
 
             fog_offset: ValueProperty::empty(WrapBaseValueType::Float),
             height_fog_start_y: ValueProperty::empty(WrapBaseValueType::Float),
@@ -308,7 +312,7 @@ impl PropertiesMap {
             PropertyNames::Time => Some(&self.time),
             PropertyNames::Cuttable => Some(&self.cuttable),
             PropertyNames::Color => Some(&self.color),
-            PropertyNames::Attentuation => Some(&self.attentuation),
+            PropertyNames::Attentuation => Some(&self.attenuation),
             PropertyNames::FogOffset => Some(&self.fog_offset),
             PropertyNames::HeightFogStartY => Some(&self.height_fog_start_y),
             PropertyNames::HeightFogHeight => Some(&self.height_fog_height),
@@ -330,7 +334,7 @@ impl PropertiesMap {
             PropertyNames::Time => Some(&mut self.time),
             PropertyNames::Cuttable => Some(&mut self.cuttable),
             PropertyNames::Color => Some(&mut self.color),
-            PropertyNames::Attentuation => Some(&mut self.attentuation),
+            PropertyNames::Attentuation => Some(&mut self.attenuation),
             PropertyNames::FogOffset => Some(&mut self.fog_offset),
             PropertyNames::HeightFogStartY => Some(&mut self.height_fog_start_y),
             PropertyNames::HeightFogHeight => Some(&mut self.height_fog_height),
@@ -446,6 +450,45 @@ impl PathPropertiesMap {
             PathPropertyHandle::ById(name) => self.get_property_by_name_mut(*name),
         }
     }
+
+    /// Parses sn Animation into a PathPropertiesMap.
+    /// Uses the caller's provided provider context.
+    /// `Animation` is an enum holding either:
+    /// an `AnimationV2` (with '_' prefixed names)
+    /// or `AnimationV3` (with more properties)
+    ///
+    /// Built-in properties (`offsetPosition`, `dissolve`, ...) get their type from the
+    /// defaults. `type_of` only needs to list the other (custom) properties and their value
+    /// types; a custom property missing from it is an error.
+    pub fn from_path_animation(
+        properties: &Animation,
+        type_of: &HashMap<String, WrapBaseValueType>,
+        context: &mut BaseProviderContext,
+        named_point_defs: &HashMap<String, PointDefinitionKeyframes>,
+    ) -> Result<Self, String> {
+        let builtin = PathPropertiesMap::default();
+        let mut result = PathPropertiesMap::default();
+        for (name, value) in properties.iter_properties() {
+            match value {
+                PointDefinition::Points(p) if p.is_empty() => continue,
+                PointDefinition::SinglePoint(p) if p.values.is_empty() => continue,
+                _ => {}
+            }
+
+            let ty = builtin
+                .get(name)
+                .map(|p| p.get_type())
+                .or_else(|| type_of.get(name).copied())
+                .filter(|ty| *ty != WrapBaseValueType::Unknown)
+                .ok_or_else(|| format!("property '{name}' is not registered; register it before use"))?;
+
+            let definition =
+                BasePointDefinition::from_point_def_as_type(value, ty, context, named_point_defs)?;
+            result.insert(name.to_string(), PathProperty::new(Some(definition), ty));
+        }
+
+        Ok(result)
+    }
 }
 
 impl FromStr for PropertyNames {
@@ -469,7 +512,7 @@ impl FromStr for PropertyNames {
             INTERACTABLE => Ok(PropertyNames::Cuttable),
 
             COLOR => Ok(PropertyNames::Color),
-            ATTENTUATION => Ok(PropertyNames::Attentuation),
+            ATTENUATION => Ok(PropertyNames::Attentuation),
             FOG_OFFSET => Ok(PropertyNames::FogOffset),
             HEIGHT_FOG_START_Y => Ok(PropertyNames::HeightFogStartY),
             HEIGHT_FOG_HEIGHT => Ok(PropertyNames::HeightFogHeight),
@@ -485,7 +528,7 @@ impl FromStr for PropertyNames {
             V2_TIME => Ok(PropertyNames::Time),
             V2_CUTTABLE => Ok(PropertyNames::Cuttable),
             V2_COLOR => Ok(PropertyNames::Color),
-            V2_ATTENTUATION => Ok(PropertyNames::Attentuation),
+            V2_ATTENUATION => Ok(PropertyNames::Attentuation),
             V2_FOG_OFFSET => Ok(PropertyNames::FogOffset),
             V2_HEIGHT_FOG_START_Y => Ok(PropertyNames::HeightFogStartY),
             V2_HEIGHT_FOG_HEIGHT => Ok(PropertyNames::HeightFogHeight),
@@ -511,7 +554,7 @@ impl Display for PropertyNames {
             PropertyNames::Time => write!(f, "{TIME}"),
             PropertyNames::Cuttable => write!(f, "{V2_CUTTABLE}"),
             PropertyNames::Color => write!(f, "{COLOR}"),
-            PropertyNames::Attentuation => write!(f, "{ATTENTUATION}"),
+            PropertyNames::Attentuation => write!(f, "{ATTENUATION}"),
             PropertyNames::FogOffset => write!(f, "{FOG_OFFSET}"),
             PropertyNames::HeightFogStartY => write!(f, "{HEIGHT_FOG_START_Y}"),
             PropertyNames::HeightFogHeight => write!(f, "{HEIGHT_FOG_HEIGHT}"),

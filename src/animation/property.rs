@@ -23,8 +23,8 @@ pub type PathProperty = PointDefinitionInterpolation;
 impl ValueProperty {
     pub fn new(value: Option<BaseValue>, ty: WrapBaseValueType) -> Self {
         if let Some(ref v) = value {
-            assert!(
-                v.get_type() == ty,
+            assert_eq!(
+                v.get_type(), ty,
                 "Value type mismatch: expected {:?}, got {:?}",
                 ty,
                 v.get_type()
@@ -61,8 +61,8 @@ impl ValueProperty {
         if let Some(ref v) = value
             && self.ty != WrapBaseValueType::Unknown
         {
-            assert!(
-                v.get_type() == self.ty,
+            assert_eq!(
+                v.get_type(), self.ty,
                 "Value type mismatch: expected {:?}, got {:?}",
                 self.ty,
                 v.get_type()

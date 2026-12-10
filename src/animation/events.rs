@@ -1,9 +1,9 @@
+use bs_mapping_data::easing::NoodleEasing;
 use crate::{
     animation::{
         track::{PathPropertyHandle, ValuePropertyHandle},
         tracks_holder::TrackKey,
     },
-    easings::functions::Functions,
     point_definition::base_point_definition::{self},
     time_types::{BpmTime, SongTime},
 };
@@ -33,7 +33,7 @@ pub const DATA_REPEAT: &str = "repeat";
 pub struct EventData {
     /// Duration in beats, as written in the beatmap. Converted to seconds with the BPM when the event starts.
     pub raw_duration: BpmTime,
-    pub easing: Functions,
+    pub easing: NoodleEasing,
     pub repeat: u32,
     /// When the event starts on the song clock.
     pub start_song_time: SongTime,
@@ -55,6 +55,7 @@ mod json {
 
     use ::serde::{Deserialize, de::Error as DeError};
     use ahash::HashMap;
+    use bs_mapping_data::easing::NoodleEasing;
     use serde_json::{Map, Value as JsonValue};
     use smallvec::SmallVec;
 
@@ -66,7 +67,6 @@ mod json {
         },
         base_provider_context::BaseProviderContext,
         base_value::WrapBaseValueType,
-        easings::functions::Functions,
         point_definition::base_point_definition::BasePointDefinition,
         time_types::BpmTime,
     };
@@ -152,9 +152,9 @@ mod json {
             let raw_duration = data.duration.unwrap_or(BpmTime::ZERO);
             let repeat = data.repeat.unwrap_or(0);
             let easing = match data.easing.as_deref() {
-                None => Functions::EaseLinear,
-                Some(name) => Functions::from_str(name)
-                    .map_err(|()| err(format!("unknown easing '{name}'")))?,
+                None => NoodleEasing::EaseLinear,
+                Some(name) => NoodleEasing::from_str(name)
+                    .map_err(|_| err(format!("unknown easing '{name}'")))?,
             };
 
             let start_song_time = bpm_time.to_song_time(f64::from(bpm));
@@ -281,7 +281,7 @@ mod json_tests {
         assert_eq!(events.len(), 1);
         let ev = &events[0];
         assert_eq!(ev.raw_duration, BpmTime::new(10.0));
-        assert_eq!(ev.easing, Functions::EaseInOutQuad);
+        assert_eq!(ev.easing, NoodleEasing::EaseInOutQuad);
         assert_eq!(ev.repeat, 0);
         assert_eq!(ev.start_song_time, SongTime::new(3.0)); // 60 bpm
         assert_eq!(ev.track_key, holder.get_track_key("ZigZagTrack").unwrap());
@@ -314,7 +314,7 @@ mod json_tests {
         assert_eq!(events.len(), 1);
         let ev = &events[0];
         assert_eq!(ev.raw_duration, BpmTime::ZERO);
-        assert_eq!(ev.easing, Functions::EaseLinear);
+        assert_eq!(ev.easing, NoodleEasing::EaseLinear);
         assert_eq!(
             ev.property,
             EventType::AssignPathAnimation(PathPropertyHandle::new("offsetPosition"))

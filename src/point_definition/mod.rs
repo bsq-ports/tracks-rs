@@ -10,21 +10,23 @@ pub type FloatPointDefinition = basic_point_definition::BasicPointDefinition<f32
 pub type Vector4PointDefinition = basic_point_definition::BasicPointDefinition<glam::Vec4>;
 
 use std::str::FromStr;
-
 #[cfg(feature = "json")]
 use serde_json::Value as JsonValue;
 
 #[cfg(feature = "json")]
 use serde_json::json;
-use smallvec::SmallVec;
+
+use bs_mapping_data::animation::{PointDefinitionKeyframesRef, ModifierValue, ModifierOperation};
+use bs_mapping_data::animation::{Spline, PointFlag};
+use bs_mapping_data::easing::{EasingFunction, NoodleEasing};
+use smallvec::{smallvec, SmallVec};
 
 use crate::base_provider_context::BaseProviderContext;
 use crate::base_value::WrapBaseValueType;
 use crate::modifiers::ModifierLike;
 use crate::point_data::PointDataLike;
-use crate::{
-    easings::functions::Functions, modifiers::operation::Operation, providers::ValueProvider,
-};
+use crate::point_definition::point_helpers::json::FlagLike;
+use crate::providers::ValueProvider;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub enum GroupType {
@@ -61,14 +63,15 @@ where
     fn create_modifier(
         values: SmallVec<[ValueProvider; 1]>,
         modifiers: Vec<Self::Modifier>,
-        operation: Operation,
+        operation: ModifierOperation,
         context: &BaseProviderContext,
     ) -> Self::Modifier;
     fn create_point_data(
         values: SmallVec<[ValueProvider; 1]>,
-        flags: Vec<String>,
         modifiers: Vec<Self::Modifier>,
-        easing: Functions,
+        flags: &[PointFlag],
+        easing: NoodleEasing,
+        splint: Option<&Spline>,
         context: &BaseProviderContext,
     ) -> Self::PointData;
     // fn get_points_mut(&mut self) -> &mut Vec<PointData>;
@@ -82,8 +85,8 @@ where
     #[cfg(feature = "json")]
     fn deserialize_modifier(list: &JsonValue, context: &mut BaseProviderContext) -> Self::Modifier {
         let mut modifiers: Option<Vec<Self::Modifier>> = None;
-        let mut operation: Option<Operation> = None;
-        let mut values: Option<Vec<ValueProvider>> = None;
+        let mut operation: Option<ModifierOperation> = None;
+        let mut values: Option<SmallVec<[ValueProvider; 1]>> = None;
 
         // Group values similar to PointDefinition::group_values
         for group in group_values(list) {
@@ -103,14 +106,14 @@ where
                     );
                 }
                 GroupType::Flag => {
-                    operation = Some(Operation::from_str(group.1[0].as_str().unwrap()).unwrap());
+                    operation = Some(ModifierOperation::from_str(group.1[0].as_str().unwrap()).unwrap());
                 }
             }
         }
 
         // Create modifier with collected values
         Self::create_modifier(
-            values.expect("No values found.").into(),
+            values.expect("No values found."),
             modifiers.unwrap_or_default(),
             operation.expect("No operation found."),
             context,
@@ -121,8 +124,7 @@ where
     ///
     /// Accepted input shapes (compat with Heck spec):
     /// - An array of points: `[[p0], [p1], ...]` (each point is itself an array)
-    /// - A single point shorthand: `[v0, v1, ..., time]` (top-level array that is not an array-of-arrays)
-    /// - A single-point-without-time shorthand: `[v0, v1, ...]` — this will be treated as time `0`.
+    /// - A single point shorthand: `[v0, v1, ...]` (top-level array that is not an array-of-arrays) — this will be treated as time `0`.
     ///
     /// This method normalizes the input into an array-of-points form and then groups values/modifiers/flags
     /// for each point. It is defensive: non-array input or empty arrays return `Self::default()`.
@@ -147,16 +149,17 @@ where
             return Self::default();
         };
 
-        let mut points: Vec<Self::PointData> = vec![];
+        let mut points: Vec<Self::PointData> = Default::default();
         for raw_point in array {
             if raw_point.is_null() {
                 continue;
             }
 
-            let mut easing = Functions::EaseLinear;
+            let mut easing = None;
+            let mut spline = None;
             let mut modifiers: Option<Vec<Self::Modifier>> = None;
-            let mut flags: Option<Vec<String>> = None;
-            let mut vals: Option<Vec<ValueProvider>> = None;
+            let mut flags: SmallVec<[PointFlag; 4]> = SmallVec::new();
+            let mut vals: Option<SmallVec<[ValueProvider; 1]>> = None;
 
             // Group the values and flags. (Assuming each raw_point has a structure similar to the C++ JSON)
             for group in group_values(raw_point) {
@@ -176,24 +179,16 @@ where
                         );
                     }
                     GroupType::Flag => {
-                        // Convert the group values (group.1) into a Vec<String>
-                        let flags_vec: Vec<String> = group
-                            .1
-                            .iter()
-                            .filter_map(|v| v.as_str().map(String::from))
-                            .collect();
-
-                        // Set the flags collected from the group.
-                        flags = Some(flags_vec);
-
-                        // Find the first flag starting with "ease" just like in the C# code.
-                        if let Some(ref flags_inner) = flags
-                            && let Some(easing_string) =
-                                flags_inner.iter().find(|flag| flag.starts_with("ease"))
-                        {
-                            easing =
-                                Functions::from_str(easing_string).unwrap_or(Functions::EaseLinear);
+                        // Loads flags while also checking for easing and spline.
+                        for value in group.1.iter() {
+                            match FlagLike::from_value(value) {
+                                Some(FlagLike::Easing(e)) if easing.is_none() => easing = Some(e),
+                                Some(FlagLike::Spline(s)) if spline.is_none() => spline = Some(s),
+                                Some(FlagLike::Flag(f)) => flags.push(f),
+                                _ => {}
+                            }
                         }
+
                     }
                 }
             }
@@ -202,10 +197,92 @@ where
             let Some(vs) = vals else { continue };
 
             let point_data = Self::create_point_data(
-                vs.into(),
-                flags.unwrap_or_default(),
+                vs,
                 modifiers.unwrap_or_default(),
+                &flags,
+                easing.unwrap_or(NoodleEasing::linear()),
+                spline.as_ref(),
+                context,
+            );
+            points.push(point_data);
+        }
+
+        Self::new(points)
+    }
+
+    fn load_modifier(
+        raw: &ModifierValue,
+        context: &mut BaseProviderContext,
+    ) -> Self::Modifier {
+        use crate::providers::load_values;
+        assert!(!raw.operands.is_empty(), "No values found.");
+        let values = load_values(&raw.operands, context);
+        let modifiers: Vec<_> = raw.modifiers
+            .iter()
+            .map(|m| Self::load_modifier(m, context))
+            .collect();
+
+        Self::create_modifier(
+            values,
+            modifiers,
+            raw.operation,
+            context,
+        )
+    }
+
+    /// Parses a PointDefinitionKeyframesRef into a PointDefinition
+    ///
+    /// Input shapes are enforced by the type which means this function
+    /// can't return an Error
+    fn from_keyframes(
+        value: PointDefinitionKeyframesRef,
+        context: &mut BaseProviderContext
+    ) -> Self
+    where
+        Self: Sized,
+    {
+        use crate::providers::load_values;
+        use point_helpers::Point;
+
+        // turn the keyframes into a list of points.
+        let array: SmallVec<[_; 2]> = match value {
+            PointDefinitionKeyframesRef::SinglePoint(point) => {
+                smallvec![Point::Single(point)]
+            }
+            PointDefinitionKeyframesRef::Points(points) => {
+                points.iter().map(|p| Point::Full(p)).collect()
+            }
+        };
+
+        let mut points: Vec<Self::PointData> = Default::default();
+        for point in array {
+
+            if point.values().is_empty() { continue }
+
+            let time = point.time();
+            let easing = point.easing();
+            let spline = point.spline();
+            let flags = point.flags();
+
+            let mut values = load_values(point.values(), context);
+            // insert time at the end of values
+            // for crate_point_data to work.
+            match values.last_mut() {
+                Some(ValueProvider::Static(s)) => s.values.push(time),
+                _ => values.push(ValueProvider::Static(crate::providers::r#static::StaticValues::new(smallvec![time], false))),
+            }
+            let modifiers = point
+                .modifiers()
+                .iter()
+                .map(|m| Self::load_modifier(m, context))
+                .collect();
+
+            let point_data = Self::create_point_data(
+                values,
+                modifiers,
+                flags,
                 easing,
+                spline,
                 context,
             );
             points.push(point_data);
@@ -269,6 +346,86 @@ where
             self.interpolate_points(point_l, point_r, l, r, eased_time, context),
             false,
         )
+    }
+}
+
+mod point_helpers {
+    use bs_mapping_data::animation::{ModifierValue, PointDef, PointFlag, PointValue, SinglePointDef, Spline};
+    use bs_mapping_data::easing::NoodleEasing;
+
+    #[cfg(feature = "json")]
+    pub(crate) mod json {
+        use std::str::FromStr;
+        use super::*;
+        use serde_json::Value as JsonValue;
+
+        pub(crate) enum FlagLike {
+            Easing(NoodleEasing),
+            Spline(Spline),
+            Flag(PointFlag),
+        }
+
+        impl FlagLike {
+            /// tries to load a json value into a NoodleEasing, Spline, or PointFlag
+            pub(crate) fn from_value(v: &JsonValue) -> Option<Self> {
+                Some(match v.as_str()? {
+                    e if e.starts_with("ease") => Self::Easing(NoodleEasing::from_str(e).ok()?),
+                    s if s.starts_with("spline") => Self::Spline(Spline::from_str(s).ok()?),
+                    f => Self::Flag(PointFlag::from_str(f).ok()?)
+                })
+            }
+        }
+    }
+    /// Helper type since a single-point has a different
+    /// type from a point in a list. (explicit time vs implicit)
+    #[derive(Debug)]
+    pub(crate) enum Point<'p> {
+        Single(&'p SinglePointDef),
+        Full(&'p PointDef),
+    }
+    impl<'p> Point<'p> {
+        #[inline]
+        pub(crate) fn values(&self) -> &[PointValue] {
+            match self {
+                Self::Single(p) => &p.values,
+                Self::Full(p) => &p.values,
+            }
+        }
+        #[inline]
+        pub(crate) fn modifiers(&self) -> &[ModifierValue] {
+            match self {
+                Self::Single(p) => &p.modifiers,
+                Self::Full(p) => &p.modifiers,
+            }
+        }
+        #[inline]
+        pub(crate) fn time(&self) -> f32 {
+            match self {
+                Self::Single(_) => 0.,
+                Self::Full(p) => p.time,
+            }
+        }
+        #[inline]
+        pub(crate) fn easing(&self) -> NoodleEasing {
+            match self {
+                Self::Single(_) => None,
+                Self::Full(p) => p.easing,
+            }.unwrap_or(NoodleEasing::EaseLinear)
+        }
+        #[inline]
+        pub(crate) fn spline(&self) -> Option<&Spline> {
+            match self {
+                Self::Single(_) => None,
+                Self::Full(p) => p.spline.as_ref(),
+            }
+        }
+        #[inline]
+        pub(crate) fn flags(&self) -> &[PointFlag] {
+            match self {
+                Self::Single(_) => &[],
+                Self::Full(p) => &p.flags,
+            }
+        }
     }
 }
 
