@@ -24,7 +24,7 @@ pub const TIME: &str = "time";
 pub const INTERACTABLE: &str = "interactable";
 
 pub const COLOR: &str = "color";
-pub const ATTENTUATION: &str = "attenuation";
+pub const ATTENTUATION: &str = V2_ATTENTUATION;
 pub const FOG_OFFSET: &str = "fogOffset";
 pub const HEIGHT_FOG_START_Y: &str = "heightFogStartY";
 pub const HEIGHT_FOG_HEIGHT: &str = "heightFogHeight";
@@ -469,7 +469,6 @@ impl FromStr for PropertyNames {
             INTERACTABLE => Ok(PropertyNames::Cuttable),
 
             COLOR => Ok(PropertyNames::Color),
-            ATTENTUATION => Ok(PropertyNames::Attentuation),
             FOG_OFFSET => Ok(PropertyNames::FogOffset),
             HEIGHT_FOG_START_Y => Ok(PropertyNames::HeightFogStartY),
             HEIGHT_FOG_HEIGHT => Ok(PropertyNames::HeightFogHeight),
