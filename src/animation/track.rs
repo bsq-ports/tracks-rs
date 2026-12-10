@@ -24,7 +24,7 @@ pub const TIME: &str = "time";
 pub const INTERACTABLE: &str = "interactable";
 
 pub const COLOR: &str = "color";
-pub const ATTENTUATION: &str = "attentuation";
+pub const ATTENTUATION: &str = V2_ATTENTUATION;
 pub const FOG_OFFSET: &str = "fogOffset";
 pub const HEIGHT_FOG_START_Y: &str = "heightFogStartY";
 pub const HEIGHT_FOG_HEIGHT: &str = "heightFogHeight";
@@ -39,7 +39,7 @@ pub const V2_DEFINITE_POSITION: &str = "_definitePosition";
 pub const V2_DISSOLVE: &str = "_dissolve";
 pub const V2_DISSOLVE_ARROW: &str = "_dissolveArrow";
 pub const V2_TIME: &str = "_time";
-pub const V2_CUTTABLE: &str = "_cuttable";
+pub const V2_CUTTABLE: &str = "_interactable";
 pub const V2_COLOR: &str = "_color";
 pub const V2_ATTENTUATION: &str = "_attenuation";
 pub const V2_FOG_OFFSET: &str = "_fogOffset";
@@ -469,7 +469,6 @@ impl FromStr for PropertyNames {
             INTERACTABLE => Ok(PropertyNames::Cuttable),
 
             COLOR => Ok(PropertyNames::Color),
-            ATTENTUATION => Ok(PropertyNames::Attentuation),
             FOG_OFFSET => Ok(PropertyNames::FogOffset),
             HEIGHT_FOG_START_Y => Ok(PropertyNames::HeightFogStartY),
             HEIGHT_FOG_HEIGHT => Ok(PropertyNames::HeightFogHeight),
@@ -509,7 +508,7 @@ impl Display for PropertyNames {
             PropertyNames::Dissolve => write!(f, "{DISSOLVE}"),
             PropertyNames::DissolveArrow => write!(f, "{DISSOLVE_ARROW}"),
             PropertyNames::Time => write!(f, "{TIME}"),
-            PropertyNames::Cuttable => write!(f, "{V2_CUTTABLE}"),
+            PropertyNames::Cuttable => write!(f, "{INTERACTABLE}"),
             PropertyNames::Color => write!(f, "{COLOR}"),
             PropertyNames::Attentuation => write!(f, "{ATTENTUATION}"),
             PropertyNames::FogOffset => write!(f, "{FOG_OFFSET}"),
