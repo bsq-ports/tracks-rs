@@ -45,10 +45,10 @@ pub const V2_DISSOLVE_ARROW: &str = "_dissolveArrow";
 pub const V2_TIME: &str = "_time";
 pub const V2_CUTTABLE: &str = "_cuttable";
 pub const V2_COLOR: &str = "_color";
-pub const V2_ATTENUATION: &str = "_attenuation";
-pub const V2_FOG_OFFSET: &str = "_fogOffset";
-pub const V2_HEIGHT_FOG_START_Y: &str = "_heightFogStartY";
-pub const V2_HEIGHT_FOG_HEIGHT: &str = "_heightFogHeight";
+pub const V2_ATTENTUATION: &str = "_attenuation";
+pub const V2_FOG_OFFSET: &str = "_offset";
+pub const V2_HEIGHT_FOG_START_Y: &str = "_startY";
+pub const V2_HEIGHT_FOG_HEIGHT: &str = "_height";
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd)]
 pub enum ValuePropertyHandle {
