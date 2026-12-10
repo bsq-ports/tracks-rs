@@ -24,7 +24,7 @@ pub const TIME: &str = "time";
 pub const INTERACTABLE: &str = "interactable";
 
 pub const COLOR: &str = "color";
-pub const ATTENTUATION: &str = "attentuation";
+pub const ATTENTUATION: &str = "attenuation";
 pub const FOG_OFFSET: &str = "fogOffset";
 pub const HEIGHT_FOG_START_Y: &str = "heightFogStartY";
 pub const HEIGHT_FOG_HEIGHT: &str = "heightFogHeight";
@@ -39,7 +39,7 @@ pub const V2_DEFINITE_POSITION: &str = "_definitePosition";
 pub const V2_DISSOLVE: &str = "_dissolve";
 pub const V2_DISSOLVE_ARROW: &str = "_dissolveArrow";
 pub const V2_TIME: &str = "_time";
-pub const V2_CUTTABLE: &str = "_cuttable";
+pub const V2_CUTTABLE: &str = "_interactable";
 pub const V2_COLOR: &str = "_color";
 pub const V2_ATTENTUATION: &str = "_attenuation";
 pub const V2_FOG_OFFSET: &str = "_fogOffset";
@@ -509,7 +509,7 @@ impl Display for PropertyNames {
             PropertyNames::Dissolve => write!(f, "{DISSOLVE}"),
             PropertyNames::DissolveArrow => write!(f, "{DISSOLVE_ARROW}"),
             PropertyNames::Time => write!(f, "{TIME}"),
-            PropertyNames::Cuttable => write!(f, "{V2_CUTTABLE}"),
+            PropertyNames::Cuttable => write!(f, "{INTERACTABLE}"),
             PropertyNames::Color => write!(f, "{COLOR}"),
             PropertyNames::Attentuation => write!(f, "{ATTENTUATION}"),
             PropertyNames::FogOffset => write!(f, "{FOG_OFFSET}"),
@@ -786,6 +786,34 @@ mod tests {
         assert_eq!(pcolor.to_string(), COLOR);
         let pcolor_v2 = PropertyNames::from_str(V2_COLOR).expect("V2_COLOR should parse");
         assert_eq!(pcolor_v2.to_string(), COLOR);
+    }
+
+    #[test]
+    fn interactable_uses_the_builtin_value_and_path_property() {
+        for name in ["_interactable", "interactable"] {
+            assert_eq!(
+                ValuePropertyHandle::new(name),
+                ValuePropertyHandle::ById(PropertyNames::Cuttable)
+            );
+            assert_eq!(
+                PathPropertyHandle::new(name),
+                PathPropertyHandle::ById(PropertyNames::Cuttable)
+            );
+        }
+        assert_eq!(PropertyNames::Cuttable.to_string(), "interactable");
+        assert_eq!(PropertyNames::from_str("_cuttable"), Err(()));
+    }
+
+    #[test]
+    fn attenuation_uses_the_builtin_value_property() {
+        for name in ["_attenuation", "attenuation"] {
+            assert_eq!(
+                ValuePropertyHandle::new(name),
+                ValuePropertyHandle::ById(PropertyNames::Attentuation)
+            );
+        }
+        assert_eq!(PropertyNames::Attentuation.to_string(), "attenuation");
+        assert_eq!(PropertyNames::from_str("attentuation"), Err(()));
     }
 
     #[test]
