@@ -1,9 +1,10 @@
+use bs_mapping_data::animation::ModifierOperation;
 use glam::{Vec3, Vec4};
 
 use crate::{
     base_value::BaseValue,
     modifiers::{
-        ModifierLike, basic_modifier::BasicModifier, operation::Operation,
+        ModifierLike, basic_modifier::BasicModifier,
         quaternion_modifier::QuaternionModifier,
     },
     prelude::BaseProviderContext,
@@ -36,15 +37,6 @@ impl ModifierLike<BaseValue> for BaseModifier {
     // max of the value counts of the modifiers, used for filling values in translate
     const VALUE_COUNT: usize = 4;
 
-    fn get_modified_point(&self, context: &BaseProviderContext) -> BaseValue {
-        match self {
-            BaseModifier::Float(modifier) => modifier.get_modified_point(context).into(),
-            BaseModifier::Vector3(modifier) => modifier.get_modified_point(context).into(),
-            BaseModifier::Vector4(modifier) => modifier.get_modified_point(context).into(),
-            BaseModifier::Quaternion(modifier) => modifier.get_modified_point(context).into(),
-        }
-    }
-
     fn get_raw_point(&self) -> BaseValue {
         match self {
             BaseModifier::Float(modifier) => modifier.get_raw_point().into(),
@@ -54,12 +46,12 @@ impl ModifierLike<BaseValue> for BaseModifier {
         }
     }
 
-    fn get_operation(&self) -> Operation {
+    fn get_modified_point(&self, context: &BaseProviderContext) -> BaseValue {
         match self {
-            BaseModifier::Float(modifier) => modifier.get_operation(),
-            BaseModifier::Vector3(modifier) => modifier.get_operation(),
-            BaseModifier::Vector4(modifier) => modifier.get_operation(),
-            BaseModifier::Quaternion(modifier) => modifier.get_operation(),
+            BaseModifier::Float(modifier) => modifier.get_modified_point(context).into(),
+            BaseModifier::Vector3(modifier) => modifier.get_modified_point(context).into(),
+            BaseModifier::Vector4(modifier) => modifier.get_modified_point(context).into(),
+            BaseModifier::Quaternion(modifier) => modifier.get_modified_point(context).into(),
         }
     }
 
@@ -69,6 +61,15 @@ impl ModifierLike<BaseValue> for BaseModifier {
             BaseModifier::Vector3(modifier) => modifier.has_base_provider(),
             BaseModifier::Vector4(modifier) => modifier.has_base_provider(),
             BaseModifier::Quaternion(modifier) => modifier.has_base_provider(),
+        }
+    }
+
+    fn get_operation(&self) -> ModifierOperation {
+        match self {
+            BaseModifier::Float(modifier) => modifier.get_operation(),
+            BaseModifier::Vector3(modifier) => modifier.get_operation(),
+            BaseModifier::Vector4(modifier) => modifier.get_operation(),
+            BaseModifier::Quaternion(modifier) => modifier.get_operation(),
         }
     }
 }

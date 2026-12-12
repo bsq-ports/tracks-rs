@@ -1,9 +1,9 @@
+use bs_mapping_data::animation::ModifierOperation;
+use bs_mapping_data::easing::NoodleEasing;
 use crate::{
     base_provider_context::BaseProviderContext,
-    easings::functions::Functions,
     modifiers::{
         ModifierLike,
-        operation::Operation,
         quaternion_modifier::{QuaternionModifier, QuaternionValues},
     },
 };
@@ -14,7 +14,7 @@ use super::PointDataLike;
 #[derive(Debug, Clone)]
 pub struct QuaternionPointData {
     base_modifier: QuaternionModifier,
-    easing: Functions,
+    easing: NoodleEasing,
     time: f32,
 }
 
@@ -23,10 +23,10 @@ impl QuaternionPointData {
         point: QuaternionValues,
         time: f32,
         modifiers: Vec<QuaternionModifier>,
-        easing: Functions,
+        easing: NoodleEasing,
     ) -> Self {
         Self {
-            base_modifier: QuaternionModifier::new(point, modifiers, Operation::None),
+            base_modifier: QuaternionModifier::new(point, modifiers, ModifierOperation::OpNone),
             easing,
             time,
         }
@@ -34,12 +34,8 @@ impl QuaternionPointData {
 }
 
 impl PointDataLike<Quat> for QuaternionPointData {
-    fn get_easing(&self) -> Functions {
+    fn get_easing(&self) -> NoodleEasing {
         self.easing
-    }
-
-    fn get_time(&self) -> f32 {
-        self.time
     }
 
     fn has_base_provider(&self) -> bool {
@@ -48,5 +44,9 @@ impl PointDataLike<Quat> for QuaternionPointData {
 
     fn get_point(&self, context: &BaseProviderContext) -> Quat {
         self.base_modifier.get_modified_point(context)
+    }
+
+    fn get_time(&self) -> f32 {
+        self.time
     }
 }

@@ -1,3 +1,4 @@
+use bs_mapping_data::easing::NoodleEasing;
 use glam::{Vec3, Vec4};
 
 use crate::{
@@ -5,7 +6,7 @@ use crate::{
     point_data::{
         PointDataLike, basic_point_data::BasicPointData, quaternion_point_data::QuaternionPointData,
     },
-    prelude::{BaseProviderContext, Functions},
+    prelude::BaseProviderContext,
 };
 
 #[derive(Debug, Clone)]
@@ -75,7 +76,7 @@ impl BasePointData {
 }
 
 impl PointDataLike<BaseValue> for BasePointData {
-    fn get_easing(&self) -> Functions {
+    fn get_easing(&self) -> NoodleEasing {
         match self {
             BasePointData::Float(point_data) => point_data.get_easing(),
             BasePointData::Vector3(point_data) => point_data.get_easing(),

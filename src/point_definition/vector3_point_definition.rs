@@ -1,13 +1,13 @@
 use std::rc::Rc;
-
+use bs_mapping_data::animation::{ModifierOperation, PointFlag, Spline};
+use bs_mapping_data::easing::NoodleEasing;
 use glam::{Vec3, Vec3A};
 use smallvec::SmallVec;
 
 use crate::{
     base_provider_context::BaseProviderContext,
     base_value::WrapBaseValueType,
-    easings::functions::Functions,
-    modifiers::{ModifierValues, basic_modifier::BasicModifier, operation::Operation},
+    modifiers::{ModifierValues, basic_modifier::BasicModifier},
     point_data::{PointDataLike, basic_point_data::BasicPointData},
     prelude::{AbstractValueProvider, ValueProvider},
     value_types::ValueType,
@@ -64,84 +64,6 @@ impl PointDefinitionLike<Vec3> for Vector3PointDefinition {
         self.points.iter().any(PointDataLike::has_base_provider)
     }
 
-    fn new(points: Vec<Self::PointData>) -> Self {
-        Self {
-            points: Rc::from(points),
-        }
-    }
-
-    fn create_modifier(
-        values: SmallVec<[ValueProvider; 1]>,
-        modifiers: Vec<BasicModifier<Vec3>>,
-        operation: Operation,
-        context: &BaseProviderContext,
-    ) -> BasicModifier<Vec3> {
-        let val: ModifierValues<Vec3> = match values.as_slice() {
-            // Single static value [x, y, z]
-            [ValueProvider::Static(static_val)] if static_val.values.len() == Vec3::VALUE_COUNT => {
-                let values = &static_val.values;
-                ModifierValues::Static(Vec3::from_slice(values))
-            }
-            // Any other case is treated as dynamic and translated/padded at evaluation time.
-            _ => {
-                let count: usize = values.iter().map(|v| v.values(context).len()).sum();
-                assert_eq!(
-                    count,
-                    Vec3::VALUE_COUNT,
-                    "modifier point must have {} numbers",
-                    Vec3::VALUE_COUNT
-                );
-                ModifierValues::Dynamic(values)
-            }
-        };
-        Self::Modifier::new(val, modifiers, operation)
-    }
-
-    fn create_point_data(
-        values: SmallVec<[ValueProvider; 1]>,
-        flags: Vec<String>,
-        modifiers: Vec<Self::Modifier>,
-        easing: Functions,
-        context: &BaseProviderContext,
-    ) -> Self::PointData {
-        // If one value is present and it contains two floats, the first is the point value and the second is time.
-
-        let (value, time) = match &values[..] {
-            // [x, ..., y]
-            [ValueProvider::Static(static_val)]
-                if static_val.values.len() == Vec3::VALUE_COUNT + 1 =>
-            {
-                let values = &static_val.values;
-                let (x, y, z) = (values[0], values[1], values[2]);
-                let point = Vec3::new(x, y, z);
-                let time = values[Vec3::VALUE_COUNT];
-                (ModifierValues::Static(point), time)
-            }
-
-            _ => {
-                // https://github.com/Aeroluna/Heck/blob/1dc9f470a7f8d3e64d0e3bc34e2f2279190eb8b8/Heck/Animation/PointDefinition/Vector3PointDefinition.cs#L80-L81
-                let time = values.last()
-                    .and_then(|vp| vp.values(context).last().copied())
-                    .unwrap_or_else(|| panic!("Expected at least one value provider with at least {} values for point data, with the last one being time",
-                        Vec3::VALUE_COUNT + 1));
-
-                (ModifierValues::Dynamic(values), time)
-            }
-        };
-
-        let smooth = flags.iter().any(|f| f == "splineCatmullRom");
-
-        BasicPointData::new(value, time, smooth, modifiers, easing)
-    }
-
-    fn get_points(&self) -> &[Self::PointData] {
-        &self.points
-    }
-
-    fn get_type(&self) -> WrapBaseValueType {
-        Vec3::base_type()
-    }
-
     fn interpolate_points(
         &self,
         l: &Self::PointData,
@@ -179,5 +101,84 @@ impl PointDefinitionLike<Vec3> for Vector3PointDefinition {
         let point_r = PointDataLike::get_point(r, context);
 
         Vec3::value_lerp(point_l, point_r, time)
+    }
+
+    fn create_modifier(
+        values: SmallVec<[ValueProvider; 1]>,
+        modifiers: Vec<BasicModifier<Vec3>>,
+        operation: ModifierOperation,
+        context: &BaseProviderContext,
+    ) -> BasicModifier<Vec3> {
+        let val: ModifierValues<Vec3> = match values.as_slice() {
+            // Single static value [x, y, z]
+            [ValueProvider::Static(static_val)] if static_val.values.len() == Vec3::VALUE_COUNT => {
+                let values = &static_val.values;
+                ModifierValues::Static(Vec3::from_slice(values))
+            }
+            // Any other case is treated as dynamic and translated/padded at evaluation time.
+            _ => {
+                let count: usize = values.iter().map(|v| v.values(context).len()).sum();
+                assert_eq!(
+                    count,
+                    Vec3::VALUE_COUNT,
+                    "modifier point must have {} numbers",
+                    Vec3::VALUE_COUNT
+                );
+                ModifierValues::Dynamic(values)
+            }
+        };
+        Self::Modifier::new(val, modifiers, operation)
+    }
+
+    fn create_point_data(
+        values: SmallVec<[ValueProvider; 1]>,
+        modifiers: Vec<Self::Modifier>,
+        flags: &[PointFlag],
+        easing: NoodleEasing,
+        spline: Option<&Spline>,
+        context: &BaseProviderContext,
+    ) -> Self::PointData {
+        // If one value is present and it contains two floats, the first is the point value and the second is time.
+
+        let (value, time) = match &values[..] {
+            // [x, ..., y]
+            [ValueProvider::Static(static_val)]
+                if static_val.values.len() == Vec3::VALUE_COUNT + 1 =>
+            {
+                let values = &static_val.values;
+                let (x, y, z) = (values[0], values[1], values[2]);
+                let point = Vec3::new(x, y, z);
+                let time = values[Vec3::VALUE_COUNT];
+                (ModifierValues::Static(point), time)
+            }
+
+            _ => {
+                // https://github.com/Aeroluna/Heck/blob/1dc9f470a7f8d3e64d0e3bc34e2f2279190eb8b8/Heck/Animation/PointDefinition/Vector3PointDefinition.cs#L80-L81
+                let time = values.last()
+                    .and_then(|vp| vp.values(context).last().copied())
+                    .unwrap_or_else(|| panic!("Expected at least one value provider with at least {} values for point data, with the last one being time",
+                        Vec3::VALUE_COUNT + 1));
+
+                (ModifierValues::Dynamic(values), time)
+            }
+        };
+
+        let smooth = matches!(spline, Some(Spline::CatmullRom));
+
+        BasicPointData::new(value, time, smooth, modifiers, easing)
+    }
+
+    fn get_points(&self) -> &[Self::PointData] {
+        &self.points
+    }
+
+    fn get_type(&self) -> WrapBaseValueType {
+        Vec3::base_type()
+    }
+
+    fn new(points: Vec<Self::PointData>) -> Self {
+        Self {
+            points: Rc::from(points),
+        }
     }
 }
