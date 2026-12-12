@@ -3,7 +3,7 @@
   "name": "Tracks (Rust)",
   "id": "tracks-rs",
   "modloader": "Scotland2",
-  "author": "Futuremappermydud",
+  "author": "Futuremappermydud, Fernthedev",
   "version": "${version}",
   "description": "Partial rust implementation of Tracks",
   "dependencies": [],

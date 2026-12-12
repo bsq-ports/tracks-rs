@@ -1,0 +1,145 @@
+name: .NET bindings
+
+on:
+    push:
+        branches: ["main", "master"]
+        paths:
+            - "src/ffi/**"
+            - "src/**"
+            - "bindings/**"
+            - "shared/bindings.h"
+            - "Cargo.toml"
+            - "Cargo.lock"
+            - "rust-toolchain.toml"
+            - ".github/workflows/dotnet-bindings.yml"
+    pull_request:
+        paths:
+            - "src/ffi/**"
+            - "src/**"
+            - "bindings/**"
+            - "shared/bindings.h"
+            - "Cargo.toml"
+            - "Cargo.lock"
+            - "rust-toolchain.toml"
+            - ".github/workflows/dotnet-bindings.yml"
+    workflow_dispatch:
+
+jobs:
+    linux:
+        name: Linux x64
+        runs-on: ubuntu-latest
+
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v4
+
+            - name: Cache cargo
+              uses: actions/cache@v4
+              with:
+                  path: |
+                      ~/.cargo/registry
+                      ~/.cargo/git
+                      target
+                  key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+                  restore-keys: |
+                      ${{ runner.os }}-cargo-
+
+            # The toolchain is pinned in rust-toolchain.toml.
+            - name: Install Rust
+              run: rustup show active-toolchain || rustup toolchain install
+
+            - name: Rust panic-safety tests
+              run: cargo test --features json,ffi --tests
+
+            - name: Build native library
+              run: cargo build --release --features json,ffi
+
+            - name: Stage native library
+              run: |
+                  mkdir -p bindings/dotnet/src/TracksRs/runtimes/linux-x64/native
+                  cp target/release/libtracks_rs.so bindings/dotnet/src/TracksRs/runtimes/linux-x64/native/
+
+            - name: Set up .NET
+              uses: actions/setup-dotnet@v4
+              with:
+                  dotnet-version: "10.0.x"
+
+            - name: Build managed solution
+              run: dotnet build bindings/dotnet/TracksRs.slnx -c Release
+
+            - name: Run smoke tests
+              run: dotnet run --project bindings/dotnet/tests/TracksRs.SmokeTests -c Release
+
+            - name: Pack NuGet
+              run: dotnet pack bindings/dotnet/src/TracksRs/TracksRs.csproj -c Release -o artifacts
+
+            - name: Stage Unity package
+              run: |
+                  mkdir -p bindings/unity/Runtime/Managed
+                  cp bindings/dotnet/src/TracksRs/bin/Release/netstandard2.0/TracksRs.dll bindings/unity/Runtime/Managed/
+                  cp bindings/dotnet/src/TracksRs/bin/Release/netstandard2.0/TracksRs.xml bindings/unity/Runtime/Managed/
+                  cp target/release/libtracks_rs.so bindings/unity/Runtime/Plugins/Linux/x86_64/
+                  python3 bindings/scripts/generate-unity-metas.py bindings/unity
+                  tar -C bindings -czf artifacts/dev.totalbs.tracks-rs.tgz unity
+
+            - name: Upload packages
+              uses: actions/upload-artifact@v4
+              with:
+                  name: tracks-rs-dotnet-linux-x64
+                  path: |
+                      artifacts/*.nupkg
+                      artifacts/*.snupkg
+                      artifacts/*.tgz
+
+    windows:
+        name: Windows x64
+        runs-on: windows-latest
+
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v4
+
+            - name: Cache cargo
+              uses: actions/cache@v4
+              with:
+                  path: |
+                      ~/.cargo/registry
+                      ~/.cargo/git
+                      target
+                  key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+                  restore-keys: |
+                      ${{ runner.os }}-cargo-
+
+            - name: Install Rust
+              run: rustup show active-toolchain || rustup toolchain install
+
+            - name: Rust panic-safety tests
+              run: cargo test --features json,ffi --tests
+
+            - name: Build native library
+              run: cargo build --release --features json,ffi
+
+            - name: Stage native library
+              run: Copy-Item target/release/tracks_rs.dll bindings/dotnet/src/TracksRs/runtimes/win-x64/native/ -Force
+
+            - name: Set up .NET
+              uses: actions/setup-dotnet@v4
+              with:
+                  dotnet-version: "10.0.x"
+
+            - name: Build managed solution
+              run: dotnet build bindings/dotnet/TracksRs.slnx -c Release
+
+            - name: Run smoke tests
+              run: dotnet run --project bindings/dotnet/tests/TracksRs.SmokeTests -c Release
+
+            - name: Pack NuGet
+              run: dotnet pack bindings/dotnet/src/TracksRs/TracksRs.csproj -c Release -o artifacts
+
+            - name: Upload package
+              uses: actions/upload-artifact@v4
+              with:
+                  name: tracks-rs-dotnet-win-x64
+                  path: |
+                      artifacts/*.nupkg
+                      artifacts/*.snupkg

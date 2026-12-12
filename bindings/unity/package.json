@@ -1,0 +1,22 @@
+{
+  "name": "dev.totalbs.tracks-rs",
+  "version": "0.2.0",
+  "displayName": "Tracks RS",
+  "description": "Managed Unity bindings for the tracks-rs animation engine, including a panic-safe C ABI and bundled native plugins for Windows, Linux and Android.",
+  "unity": "2019.4",
+  "keywords": [
+    "tracks",
+    "heck",
+    "animation",
+    "interpolation",
+    "beatsaber"
+  ],
+  "author": {
+    "name": "tracks-rs contributors",
+    "url": "https://github.com/bsq-ports/tracks-rs"
+  },
+  "license": "GPL-3.0-or-later",
+  "documentationUrl": "https://github.com/bsq-ports/tracks-rs/tree/main/bindings/unity",
+  "changelogUrl": "https://github.com/bsq-ports/tracks-rs/blob/main/bindings/unity/CHANGELOG.md",
+  "licensesUrl": "https://github.com/bsq-ports/tracks-rs/blob/main/LICENSE"
+}

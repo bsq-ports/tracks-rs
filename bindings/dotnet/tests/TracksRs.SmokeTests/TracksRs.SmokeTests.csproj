@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>TracksRs.SmokeTests</AssemblyName>
+    <RootNamespace>TracksRs.SmokeTests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/TracksRs/TracksRs.csproj" />
+  </ItemGroup>
+
+  <!-- Copy the native library next to the executable so DllImport finds it. -->
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Linux'))">
+    <None Include="../../src/TracksRs/runtimes/linux-x64/native/libtracks_rs.so"
+          Link="libtracks_rs.so" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+    <None Include="../../src/TracksRs/runtimes/win-x64/native/tracks_rs.dll"
+          Link="tracks_rs.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('OSX'))">
+    <None Include="../../src/TracksRs/runtimes/osx-x64/native/libtracks_rs.dylib"
+          Link="libtracks_rs.dylib" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+
+</Project>

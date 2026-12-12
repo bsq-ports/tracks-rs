@@ -528,7 +528,7 @@ impl FromStr for PropertyNames {
             V2_TIME => Ok(PropertyNames::Time),
             V2_CUTTABLE => Ok(PropertyNames::Cuttable),
             V2_COLOR => Ok(PropertyNames::Color),
-            V2_ATTENUATION => Ok(PropertyNames::Attentuation),
+            V2_ATTENTUATION => Ok(PropertyNames::Attentuation),
             V2_FOG_OFFSET => Ok(PropertyNames::FogOffset),
             V2_HEIGHT_FOG_START_Y => Ok(PropertyNames::HeightFogStartY),
             V2_HEIGHT_FOG_HEIGHT => Ok(PropertyNames::HeightFogHeight),
@@ -567,7 +567,7 @@ impl Display for PropertyNames {
 pub(crate) mod serde {
     use ::serde::de::Error as DeError;
     use ahash::HashMap;
-    use serde_json::Value as JsonValue;
+    use serde_json::{Map, Value as JsonValue};
 
     use crate::{
         animation::{property::PathProperty, track::PathPropertiesMap},
@@ -593,7 +593,26 @@ pub(crate) mod serde {
                     "path properties must be a JSON object",
                 ));
             };
+            Self::from_object(object, type_of, context, named_point_defs)
+        }
 
+        /// Like [`Self::deserialize`], but reads the object straight from JSON text.
+        pub fn from_json_str(
+            properties: &str,
+            type_of: &HashMap<String, WrapBaseValueType>,
+            context: &mut BaseProviderContext,
+            named_point_defs: &HashMap<String, JsonValue>,
+        ) -> Result<Self, serde_json::Error> {
+            let object: Map<String, JsonValue> = serde_json::from_str(properties)?;
+            Self::from_object(object, type_of, context, named_point_defs)
+        }
+
+        fn from_object(
+            object: Map<String, JsonValue>,
+            type_of: &HashMap<String, WrapBaseValueType>,
+            context: &mut BaseProviderContext,
+            named_point_defs: &HashMap<String, JsonValue>,
+        ) -> Result<Self, serde_json::Error> {
             let builtin = PathPropertiesMap::default();
             let mut result = PathPropertiesMap::default();
             for (name, value) in object {

@@ -1,10 +1,10 @@
 use crate::{base_provider_context::BaseProviderContext, point_definition::PointDefinitionLike};
 
-mod base;
-mod float;
-mod quat;
-mod vec3;
-mod vec4;
+pub mod base;
+pub mod float;
+pub mod quat;
+pub mod vec3;
+pub mod vec4;
 
 /// Shared body of the `tracks_interpolate_*_batch` functions: writes the value at `times[i]` to `out[i]`.
 /// Null pointers or `len == 0` are a no-op.

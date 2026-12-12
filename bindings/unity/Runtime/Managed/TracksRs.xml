@@ -1,0 +1,929 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>TracksRs</name>
+    </assembly>
+    <members>
+        <member name="T:TracksRs.BaseProviderContext">
+            <summary>
+            Holds the base values (song time, score, player transforms, colors...)
+            that point definitions and providers read. All members are thread-affine,
+            like the native context.
+            </summary>
+        </member>
+        <member name="M:TracksRs.BaseProviderContext.#ctor">
+            <summary>Create an empty context.</summary>
+        </member>
+        <member name="M:TracksRs.BaseProviderContext.SetValue(System.String,TracksRs.TracksValue)">
+            <summary>Set a base value by name (for example <c>baseSongTime</c>).</summary>
+        </member>
+        <member name="M:TracksRs.BaseProviderContext.SetValues(TracksRs.BaseValueBatch)">
+            <summary>
+            Set every assigned value in <paramref name="batch"/> in one native call. Use this
+            for values that change every frame (song time, head and hand transforms, colors).
+            </summary>
+        </member>
+        <member name="M:TracksRs.BaseProviderContext.SetFloat(System.String,System.Single)">
+            <summary>Set a float base value.</summary>
+        </member>
+        <member name="M:TracksRs.BaseProviderContext.SetVector3(System.String,System.Numerics.Vector3)">
+            <summary>Set a Vector3 base value.</summary>
+        </member>
+        <member name="M:TracksRs.BaseProviderContext.SetVector4(System.String,System.Numerics.Vector4)">
+            <summary>Set a Vector4 base value.</summary>
+        </member>
+        <member name="M:TracksRs.BaseProviderContext.SetQuaternion(System.String,System.Numerics.Quaternion)">
+            <summary>Set a quaternion base value.</summary>
+        </member>
+        <member name="M:TracksRs.BaseProviderContext.GetValue(System.String)">
+            <summary>
+            Read a base value. Throws <see cref="T:TracksRs.TracksException"/> if the value is
+            missing; use <see cref="M:TracksRs.BaseProviderContext.TryGetValue(System.String,TracksRs.TracksValue@)"/> for a non-throwing probe.
+            </summary>
+        </member>
+        <member name="M:TracksRs.BaseProviderContext.TryGetValue(System.String,TracksRs.TracksValue@)">
+            <summary>Try to read a base value without throwing.</summary>
+        </member>
+        <member name="M:TracksRs.BaseProviderContext.GetValues(System.String)">
+            <summary>
+            Read a base value flattened into floats (1, 3 or 4 components).
+            </summary>
+        </member>
+        <member name="M:TracksRs.BaseProviderContext.GetType(System.String)">
+            <summary>Value type of a named base value.</summary>
+        </member>
+        <member name="M:TracksRs.BaseProviderContext.Update(System.Single)">
+            <summary>Advance time-smoothing providers by <paramref name="deltaTime"/> seconds.</summary>
+        </member>
+        <member name="T:TracksRs.TrackValuesBatch">
+            <summary>
+            Reads the value properties of a fixed set of tracks in one native call.
+            Build it once (for example after loading a map) and call <see cref="M:TracksRs.TrackValuesBatch.Update"/>
+            every frame: nothing is allocated after construction.
+            </summary>
+            <remarks>
+            Native code writes straight into the batch's <see cref="T:TracksRs.TrackValues"/> array, and the
+            indexer returns a read-only reference into it, so neither copies the values. The next
+            <see cref="M:TracksRs.TrackValuesBatch.Update"/> overwrites them; copy an entry (assign it to a variable) to keep it.
+            </remarks>
+        </member>
+        <member name="M:TracksRs.TrackValuesBatch.#ctor(System.Collections.Generic.IEnumerable{TracksRs.Track})">
+            <summary>Create a batch over <paramref name="tracks"/>, in that order.</summary>
+        </member>
+        <member name="P:TracksRs.TrackValuesBatch.Count">
+            <summary>Number of tracks in the batch.</summary>
+        </member>
+        <member name="M:TracksRs.TrackValuesBatch.GetTrack(System.Int32)">
+            <summary>The track at <paramref name="index"/>.</summary>
+        </member>
+        <member name="P:TracksRs.TrackValuesBatch.Item(System.Int32)">
+            <summary>
+            Values of the track at <paramref name="index"/> as of the last <see cref="M:TracksRs.TrackValuesBatch.Update"/>.
+            </summary>
+        </member>
+        <member name="M:TracksRs.TrackValuesBatch.Update">
+            <summary>Refresh the values of every track in the batch.</summary>
+            <exception cref="T:TracksRs.Compat.ObjectDisposedExceptionCompat">A track in the batch was disposed.</exception>
+        </member>
+        <member name="T:TracksRs.BaseValueBatch">
+            <summary>
+            A fixed list of base value names (such as <c>baseSongTime</c> or
+            <c>baseHeadPosition</c>) whose values are set together with
+            <see cref="M:TracksRs.BaseProviderContext.SetValues(TracksRs.BaseValueBatch)"/>, in one native call.
+            </summary>
+            <remarks>
+            <para>
+            The batch is two parallel arrays: the names given to the constructor and one value
+            slot per name, so slot <c>i</c> (<c>batch[i]</c>) belongs to <see cref="M:TracksRs.BaseValueBatch.GetName(System.Int32)"/>(i).
+            The names are converted to UTF-8 C strings once, here, instead of on every call.
+            <see cref="M:TracksRs.BaseProviderContext.SetValues(TracksRs.BaseValueBatch)"/> passes both arrays to native code in one
+            call, which sets each name in turn (it still looks every name up, as
+            <see cref="M:TracksRs.BaseProviderContext.SetValue(System.String,TracksRs.TracksValue)"/> does).
+            </para>
+            <para>
+            Slots that were never assigned, or were cleared with <see cref="M:TracksRs.BaseValueBatch.Clear"/>, are skipped.
+            Assigned slots keep their value and are sent again by the next call. Dispose the batch
+            to free the native copies of the names.
+            </para>
+            <para>
+            For a single value the saving is negligible; prefer
+            <see cref="M:TracksRs.BaseProviderContext.SetFloat(System.String,System.Single)"/>. A batch pays off when several values change
+            every frame, such as head and hand transforms.
+            </para>
+            </remarks>
+        </member>
+        <member name="M:TracksRs.BaseValueBatch.#ctor(System.String[])">
+            <summary>Create a batch for <paramref name="names"/>, in that order.</summary>
+        </member>
+        <member name="P:TracksRs.BaseValueBatch.Count">
+            <summary>Number of names in the batch.</summary>
+        </member>
+        <member name="M:TracksRs.BaseValueBatch.GetName(System.Int32)">
+            <summary>The name at <paramref name="index"/>.</summary>
+        </member>
+        <member name="P:TracksRs.BaseValueBatch.Item(System.Int32)">
+            <summary>
+            The value at <paramref name="index"/>. Floats and vectors convert implicitly,
+            so <c>batch[0] = songTime;</c> works.
+            </summary>
+        </member>
+        <member name="M:TracksRs.BaseValueBatch.Clear">
+            <summary>Mark every slot as unset, so the next call changes nothing until assigned.</summary>
+        </member>
+        <member name="T:TracksRs.Compat.ArgumentNullExceptionCompat">
+            <summary>
+            Supplies <c>ArgumentNullException.ThrowIfNull</c> (added in .NET 6) to the
+            .NET Standard 2.0 build. Source files alias
+            <see cref="T:System.ArgumentNullException"/> to this type on that target, so
+            call sites can use the modern API on every framework.
+            </summary>
+        </member>
+        <member name="T:TracksRs.Compat.ObjectDisposedExceptionCompat">
+            <summary>
+            Supplies <c>ObjectDisposedException.ThrowIf</c> (added in .NET 7) to the
+            .NET Standard 2.0 build. Source files alias
+            <see cref="T:System.ObjectDisposedException"/> to this type on that target, so
+            call sites can use the modern API on every framework.
+            </summary>
+        </member>
+        <member name="T:TracksRs.EventTarget">
+            <summary>
+            Describes which property of which track an event targets, and whether the
+            event animates a value property (<see cref="F:TracksRs.TracksEventKind.AnimateTrack"/>)
+            or a path property (<see cref="F:TracksRs.TracksEventKind.AssignPathAnimation"/>).
+            </summary>
+        </member>
+        <member name="M:TracksRs.EventTarget.ByName(TracksRs.TracksEventKind,System.String)">
+            <summary>Target a property by its string id (for example <c>position</c>).</summary>
+        </member>
+        <member name="M:TracksRs.EventTarget.ByProperty(TracksRs.TracksEventKind,TracksRs.PropertyNames)">
+            <summary>Target a well-known property by enum value.</summary>
+        </member>
+        <member name="T:TracksRs.EventData">
+            <summary>
+            An event ready to be handed to a <see cref="T:TracksRs.CoroutineManager"/> or
+            <see cref="T:TracksRs.TimelineCoroutineManager"/>. The native side clones the data,
+            so this object may be disposed (or reused) right after the call.
+            </summary>
+        </member>
+        <member name="M:TracksRs.EventData.Create(System.Single,TracksRs.Easing,System.UInt32,System.Single,TracksRs.EventTarget,TracksRs.BasePointDefinition,TracksRs.TrackKey)">
+            <summary>Create an event.</summary>
+            <param name="duration">Duration in beats.</param>
+            <param name="easing">Easing function.</param>
+            <param name="repeat">How many times the event repeats.</param>
+            <param name="startSongTime">Start time on the song clock, in seconds.</param>
+            <param name="target">Property the event animates.</param>
+            <param name="pointData">Optional point definition describing the animation.</param>
+            <param name="trackKey">Track the event belongs to (required by the timeline manager).</param>
+        </member>
+        <member name="M:TracksRs.EventData.AnimateTrack(System.Single,TracksRs.Easing,System.UInt32,System.Single,TracksRs.PropertyNames,TracksRs.BasePointDefinition,TracksRs.TrackKey)">
+            <summary>Create an event that animates a value property.</summary>
+        </member>
+        <member name="M:TracksRs.EventData.AssignPathAnimation(System.Single,TracksRs.Easing,System.UInt32,System.Single,TracksRs.PropertyNames,TracksRs.BasePointDefinition,TracksRs.TrackKey)">
+            <summary>Create an event that assigns a path animation.</summary>
+        </member>
+        <member name="M:TracksRs.EventData.FromJson(System.String,System.Single,TracksRs.TracksHolder,TracksRs.BaseProviderContext,System.String)">
+            <summary>
+            Parse one V3 Heck event (<c>{"b": .., "t": "AnimateTrack" | "AssignPathAnimation", "d": {..}}</c>)
+            natively from JSON text.
+            </summary>
+            <remarks>
+            The event may target several tracks and animate several properties, so one
+            <see cref="T:TracksRs.EventData"/> is returned per (track, property) pair. Every referenced
+            track must already be in <paramref name="tracksHolder"/>, and every animated
+            property must be registered on it (built-in properties always are).
+            The caller owns and should dispose every returned event.
+            </remarks>
+            <param name="json">The event object.</param>
+            <param name="bpm">Converts the event's beat time to song time.</param>
+            <param name="tracksHolder">Holds the tracks the event targets.</param>
+            <param name="context">Context used to parse point definitions.</param>
+            <param name="namedPointDefinitions">
+            The beatmap's <c>pointDefinitions</c> object (<c>{"name": [[...], ...]}</c>),
+            resolving properties written as a name. May be null.
+            </param>
+            <exception cref="T:TracksRs.TracksException">The JSON is invalid or references something that does not exist.</exception>
+        </member>
+        <member name="T:TracksRs.CoroutineManager">
+            <summary>
+            Runs events one by one on the calling thread. Use <see cref="T:TracksRs.TimelineCoroutineManager"/>
+            for deterministic, seekable playback instead.
+            </summary>
+        </member>
+        <member name="M:TracksRs.CoroutineManager.StartEventCoroutine(System.Single,System.Single,TracksRs.BaseProviderContext,TracksRs.TracksHolder,TracksRs.EventData)">
+            <summary>Start an event coroutine.</summary>
+        </member>
+        <member name="M:TracksRs.CoroutineManager.PollEvents(System.Single,TracksRs.BaseProviderContext,TracksRs.TracksHolder)">
+            <summary>Poll running events and write their values into the tracks.</summary>
+        </member>
+        <member name="T:TracksRs.TimelineCoroutineManager">
+            <summary>
+            A seekable timeline of events. Events may be added and removed at any
+            time and applied at any song time, forwards or backwards.
+            </summary>
+        </member>
+        <member name="M:TracksRs.TimelineCoroutineManager.AddEvent(System.Single,TracksRs.EventData)">
+            <summary>
+            Add an event and return its id. The event belongs to the track key
+            stored in <paramref name="eventData"/>.
+            </summary>
+        </member>
+        <member name="M:TracksRs.TimelineCoroutineManager.RemoveEvent(TracksRs.EventId)">
+            <summary>Remove an event by id. Returns false if it no longer exists.</summary>
+        </member>
+        <member name="M:TracksRs.TimelineCoroutineManager.RemoveEventsBetween(TracksRs.TrackKey,System.Single,System.Single)">
+            <summary>Remove every event on a track's property in a song-time range.</summary>
+        </member>
+        <member name="M:TracksRs.TimelineCoroutineManager.Clear">
+            <summary>Remove all events. Properties keep their current values until written again.</summary>
+        </member>
+        <member name="M:TracksRs.TimelineCoroutineManager.Apply(System.Single,TracksRs.BaseProviderContext,TracksRs.TracksHolder)">
+            <summary>Write the state at <paramref name="songTime"/> into every animated property.</summary>
+        </member>
+        <member name="M:TracksRs.TimelineCoroutineManager.ValueAt(System.Single,TracksRs.TrackKey,TracksRs.EventTarget,TracksRs.BaseProviderContext)">
+            <summary>
+            Evaluate an animated value at <paramref name="songTime"/> without
+            writing to any track. Returns null when no event is active.
+            </summary>
+        </member>
+        <member name="M:TracksRs.TimelineCoroutineManager.PathInterpolate(System.Single,TracksRs.TrackKey,TracksRs.EventTarget,System.Single,TracksRs.BaseProviderContext)">
+            <summary>
+            Sample an active path animation at the object's lifetime time.
+            Returns null when no path is active.
+            </summary>
+        </member>
+        <member name="M:TracksRs.TimelineCoroutineManager.PathBlend(System.Single,TracksRs.TrackKey,TracksRs.EventTarget)">
+            <summary>Blend state of a path property at <paramref name="songTime"/>.</summary>
+        </member>
+        <member name="T:TracksRs.Interop.BatchScratch">
+            <summary>Per-thread scratch buffer for batch calls, grown on demand and reused.</summary>
+        </member>
+        <member name="M:TracksRs.Interop.BatchScratch.CheckRange(System.Single[],System.Array,System.Int32)">
+            <summary>Validate a (times, results, count) triple shared by the path batch APIs.</summary>
+        </member>
+        <member name="T:TracksRs.Interop.ErrorGeneration">
+            <summary>
+            Lets <see cref="M:TracksRs.TracksRuntime.CheckError"/> skip the native error-slot call after
+            a successful call. The library bumps a shared counter whenever any thread records
+            an error; a thread whose last-seen value still matches cannot have a pending error.
+            </summary>
+            <remarks>
+            This is a separate class so the counter is looked up on the first error check,
+            after a native call has loaded the library, and never earlier (for example before
+            <c>TracksRuntime.UseNativeLibrary</c> has installed its resolver).
+            </remarks>
+        </member>
+        <member name="M:TracksRs.Interop.ErrorGeneration.Changed">
+            <summary>
+            True if an error may have been recorded since this thread last checked.
+            </summary>
+        </member>
+        <member name="T:TracksRs.Interop.ValueOptions">
+            <summary>Conversions from native option structs to the public nullable types.</summary>
+        </member>
+        <member name="T:TracksRs.Interop.NativeConversionExtensions">
+            <summary>Conversions from public types to their native layouts.</summary>
+        </member>
+        <member name="T:TracksRs.Interop.NativeMethods">
+            <summary>
+            Raw P/Invoke surface. Every export uses the C ABI (cdecl), and every
+            string is marshalled as UTF-8 to match Rust's <c>CStr::to_str</c>.
+            These members are internal; use the safe wrappers.
+            </summary>
+            <remarks>
+            On .NET the imports below are source-generated with <c>LibraryImport</c>.
+            netstandard2.0 has neither <c>LibraryImport</c> nor UTF-8 string marshalling,
+            so NativeMethods.NetStandard.cs declares the same members with
+            <c>DllImport</c> and converts strings through <c>Utf8Handle</c>.
+            </remarks>
+        </member>
+        <member name="M:TracksRs.Interop.NativeString.AllocUtf8(System.String)">
+            <summary>
+            Copy <paramref name="value"/> into a new NUL-terminated UTF-8 buffer on the
+            unmanaged heap. Free it with <see cref="M:System.Runtime.InteropServices.Marshal.FreeHGlobal(System.IntPtr)"/>.
+            </summary>
+        </member>
+        <member name="M:TracksRs.Interop.NativeString.FromUtf8Ptr(System.IntPtr)">
+            <summary>
+            Copy a NUL-terminated UTF-8 string from native memory. Null yields an empty string.
+            The caller keeps ownership of <paramref name="ptr"/>.
+            </summary>
+            <remarks>
+            Unsafe: reads bytes through a raw pointer until it finds the terminating NUL.
+            <paramref name="ptr"/> must be null or point to a readable, NUL-terminated buffer
+            that stays valid until this returns, as the library's returned strings do;
+            otherwise the scan reads past the allocation.
+            </remarks>
+        </member>
+        <member name="M:TracksRs.Interop.NativeString.FromOwnedUtf8Ptr(System.IntPtr)">
+            <summary>
+            Read a UTF-8 string owned by the native library and free it with
+            <c>tracks_rs_free_string</c>. Used for strings returned by value
+            (for example <c>track_get_name</c>).
+            </summary>
+        </member>
+        <member name="T:TracksRs.Interop.Utf8Handle">
+            <summary>A NUL-terminated UTF-8 copy of a string, freed on dispose.</summary>
+        </member>
+        <member name="T:TracksRs.FloatInterpolationResult">
+            <summary>Result of interpolating a float point definition.</summary>
+        </member>
+        <member name="T:TracksRs.Vector3InterpolationResult">
+            <summary>Result of interpolating a Vector3 point definition.</summary>
+        </member>
+        <member name="T:TracksRs.Vector4InterpolationResult">
+            <summary>Result of interpolating a Vector4 point definition.</summary>
+        </member>
+        <member name="T:TracksRs.QuaternionInterpolationResult">
+            <summary>Result of interpolating a quaternion point definition.</summary>
+        </member>
+        <member name="T:TracksRs.PointDefinition">
+            <summary>
+            A parsed point definition. Point definitions describe what happens over
+            the course of an animation and are parsed natively from Heck-style JSON text,
+            such as <c>[[0, 0], [1, 1, "easeInQuad"]]</c>.
+            </summary>
+        </member>
+        <member name="P:TracksRs.PointDefinition.Count">
+            <summary>Number of points in the definition.</summary>
+        </member>
+        <member name="P:TracksRs.PointDefinition.HasBaseProvider">
+            <summary>Whether the definition reads from a base provider while sampling.</summary>
+        </member>
+        <member name="P:TracksRs.PointDefinition.ValueType">
+            <summary>Value shape produced by this definition.</summary>
+        </member>
+        <member name="M:TracksRs.PointDefinition.Interpolate(System.Single,TracksRs.BaseProviderContext,System.Boolean@)">
+            <summary>Interpolate at <paramref name="time"/>.</summary>
+        </member>
+        <member name="M:TracksRs.PointDefinition.Interpolate(System.Single,TracksRs.BaseProviderContext)">
+            <summary>Interpolate at <paramref name="time"/>.</summary>
+        </member>
+        <member name="T:TracksRs.BasePointDefinition">
+            <summary>A type-erased point definition that can be stored in a path property.</summary>
+        </member>
+        <member name="M:TracksRs.BasePointDefinition.Parse(System.String,TracksRs.TracksValueType,TracksRs.BaseProviderContext)">
+            <summary>Parse a point definition from JSON text.</summary>
+        </member>
+        <member name="T:TracksRs.FloatPointDefinition">
+            <summary>A float point definition.</summary>
+        </member>
+        <member name="M:TracksRs.FloatPointDefinition.Parse(System.String,TracksRs.BaseProviderContext)">
+            <summary>Parse a float point definition from JSON text.</summary>
+        </member>
+        <member name="M:TracksRs.FloatPointDefinition.InterpolateResult(System.Single,TracksRs.BaseProviderContext)">
+            <summary>Interpolate and return the typed result.</summary>
+        </member>
+        <member name="M:TracksRs.FloatPointDefinition.InterpolateBatch(System.Single[],TracksRs.BaseProviderContext)">
+            <summary>Sample the definition at many times at once.</summary>
+        </member>
+        <member name="T:TracksRs.Vector3PointDefinition">
+            <summary>A Vector3 point definition.</summary>
+        </member>
+        <member name="M:TracksRs.Vector3PointDefinition.Parse(System.String,TracksRs.BaseProviderContext)">
+            <summary>Parse a Vector3 point definition from JSON text.</summary>
+        </member>
+        <member name="M:TracksRs.Vector3PointDefinition.InterpolateResult(System.Single,TracksRs.BaseProviderContext)">
+            <summary>Interpolate and return the typed result.</summary>
+        </member>
+        <member name="M:TracksRs.Vector3PointDefinition.InterpolateBatch(System.Single[],TracksRs.BaseProviderContext)">
+            <summary>Sample the definition at many times at once.</summary>
+        </member>
+        <member name="T:TracksRs.Vector4PointDefinition">
+            <summary>A Vector4 point definition.</summary>
+        </member>
+        <member name="M:TracksRs.Vector4PointDefinition.Parse(System.String,TracksRs.BaseProviderContext)">
+            <summary>Parse a Vector4 point definition from JSON text.</summary>
+        </member>
+        <member name="M:TracksRs.Vector4PointDefinition.InterpolateResult(System.Single,TracksRs.BaseProviderContext)">
+            <summary>Interpolate and return the typed result.</summary>
+        </member>
+        <member name="M:TracksRs.Vector4PointDefinition.InterpolateBatch(System.Single[],TracksRs.BaseProviderContext)">
+            <summary>Sample the definition at many times at once.</summary>
+        </member>
+        <member name="T:TracksRs.QuaternionPointDefinition">
+            <summary>A quaternion point definition.</summary>
+        </member>
+        <member name="M:TracksRs.QuaternionPointDefinition.Parse(System.String,TracksRs.BaseProviderContext)">
+            <summary>Parse a quaternion point definition from JSON text.</summary>
+        </member>
+        <member name="M:TracksRs.QuaternionPointDefinition.InterpolateResult(System.Single,TracksRs.BaseProviderContext)">
+            <summary>Interpolate and return the typed result.</summary>
+        </member>
+        <member name="M:TracksRs.QuaternionPointDefinition.InterpolateBatch(System.Single[],TracksRs.BaseProviderContext)">
+            <summary>Sample the definition at many times at once.</summary>
+        </member>
+        <member name="T:TracksRs.ValueProperty">
+            <summary>
+            A value property registered on a <see cref="T:TracksRs.Track"/> (position, rotation,
+            color...). Instances are borrowed from the owning track and become invalid
+            when the track is disposed.
+            </summary>
+        </member>
+        <member name="P:TracksRs.ValueProperty.Type">
+            <summary>Value shape of this property.</summary>
+        </member>
+        <member name="P:TracksRs.ValueProperty.Value">
+            <summary>Current value, or null when the property has not been written yet.</summary>
+        </member>
+        <member name="M:TracksRs.ValueProperty.TryGetValue(TracksRs.TracksValue@)">
+            <summary>Try to read the current value.</summary>
+        </member>
+        <member name="P:TracksRs.ValueProperty.LastUpdated">
+            <summary>When the property was last written.</summary>
+        </member>
+        <member name="T:TracksRs.PathProperty">
+            <summary>
+            A path property: a point definition plus the blend state used while an
+            <see cref="F:TracksRs.TracksEventKind.AssignPathAnimation"/> event is running.
+            </summary>
+        </member>
+        <member name="M:TracksRs.PathProperty.#ctor(TracksRs.TracksValueType)">
+            <summary>
+            Create a standalone path property. The value type must match the
+            point definitions later passed to <see cref="M:TracksRs.PathProperty.Init(TracksRs.BasePointDefinition)"/>.
+            </summary>
+        </member>
+        <member name="P:TracksRs.PathProperty.Time">
+            <summary>Current blend time from the previous path to the new one.</summary>
+        </member>
+        <member name="M:TracksRs.PathProperty.Finish">
+            <summary>Finish the blend, dropping the previous path.</summary>
+        </member>
+        <member name="M:TracksRs.PathProperty.Init(TracksRs.BasePointDefinition)">
+            <summary>Replace the path's point definition.</summary>
+        </member>
+        <member name="P:TracksRs.PathProperty.Type">
+            <summary>Value shape of the underlying point definition.</summary>
+        </member>
+        <member name="M:TracksRs.PathProperty.TryInterpolate(System.Single,TracksRs.BaseProviderContext,TracksRs.TracksValue@)">
+            <summary>Sample the path at an object's lifetime time.</summary>
+        </member>
+        <member name="M:TracksRs.PathProperty.Interpolate(System.Single,TracksRs.BaseProviderContext)">
+            <summary>Sample the path at an object's lifetime time.</summary>
+        </member>
+        <member name="M:TracksRs.PathProperty.InterpolateBatch(System.Single[],TracksRs.BaseProviderContext)">
+            <summary>
+            Sample the path at each of <paramref name="times"/>. Entries with no
+            value at that time are returned as null.
+            </summary>
+        </member>
+        <member name="T:TracksRs.TrackValues">
+            <summary>Snapshot of all value properties of a track.</summary>
+            <remarks>
+            A struct over the native layout: reading one costs no allocation, and batch calls
+            write straight into an array of these. Each property is converted when read.
+            </remarks>
+        </member>
+        <member name="T:TracksRs.TrackPathValues">
+            <summary>Interpolated snapshot of all path properties of a track or path-property map.</summary>
+            <remarks>
+            A struct over the native layout: reading one costs no allocation, and batch calls
+            write straight into an array of these. Each property is converted when read.
+            </remarks>
+        </member>
+        <member name="T:TracksRs.PathPropertiesMap">
+            <summary>
+            A standalone set of path properties parsed from JSON, such as an object's
+            <c>animation</c> field. Properties obtained from it are borrowed and stay
+            valid until the map is disposed.
+            </summary>
+        </member>
+        <member name="M:TracksRs.PathPropertiesMap.Parse(System.String,TracksRs.BaseProviderContext,System.String,System.Collections.Generic.IReadOnlyDictionary{System.String,TracksRs.TracksValueType})">
+            <summary>
+            Parse a JSON object of path properties
+            (<c>{"offsetPosition": [[...]], "dissolve": "NamedDef", ...}</c>) natively.
+            <c>null</c> values and empty arrays are skipped.
+            </summary>
+            <param name="json">The JSON object.</param>
+            <param name="context">Context used to parse point definitions.</param>
+            <param name="namedPointDefinitions">
+            The beatmap's <c>pointDefinitions</c> object (<c>{"name": [[...], ...]}</c>),
+            resolving properties written as a name. May be null.
+            </param>
+            <param name="customTypes">
+            Value types of properties that are not built in. Built-in properties get their
+            type automatically; any other property missing here is an error.
+            </param>
+            <exception cref="T:TracksRs.TracksException">The JSON is invalid or uses an unknown property.</exception>
+        </member>
+        <member name="M:TracksRs.PathPropertiesMap.GetPathProperty(System.String)">
+            <summary>Get a path property by string id (built-in or custom), or null.</summary>
+        </member>
+        <member name="M:TracksRs.PathPropertiesMap.GetPathProperty(TracksRs.PropertyNames)">
+            <summary>Get a well-known path property, or null.</summary>
+        </member>
+        <member name="M:TracksRs.PathPropertiesMap.GetValues(System.Single,TracksRs.BaseProviderContext)">
+            <summary>Interpolate every built-in path property at <paramref name="time"/>.</summary>
+        </member>
+        <member name="M:TracksRs.PathPropertiesMap.GetValues(TracksRs.PathPropertiesMap[],System.Single[],TracksRs.TrackPathValues[],System.Int32,TracksRs.BaseProviderContext)">
+            <summary>
+            Interpolate many maps (for example every visible object's own <c>animation</c>)
+            in one native call: <paramref name="results"/>[i] receives
+            <paramref name="maps"/>[i] at <paramref name="times"/>[i], for i below
+            <paramref name="count"/>.
+            </summary>
+            <remarks>
+            Null entries in <paramref name="maps"/> yield empty values. Native code writes
+            straight into <paramref name="results"/>; reuse the same array every frame and
+            nothing is allocated.
+            </remarks>
+        </member>
+        <member name="T:TracksRs.Track">
+            <summary>
+            A track holds the value/path properties for one animated object and the
+            game objects it is applied to. Tracks created directly are owned by the
+            caller; tracks returned by <see cref="T:TracksRs.TracksHolder"/> are borrowed and
+            become invalid when the holder is mutated or disposed.
+            </summary>
+        </member>
+        <member name="M:TracksRs.Track.#ctor(System.String)">
+            <summary>Create a new track with the given name.</summary>
+        </member>
+        <member name="M:TracksRs.Track.#ctor(System.IntPtr,TracksRs.TracksHolder,TracksRs.TrackScope)">
+            <summary>A track borrowed from a holder, sharing the holder's scope for its key.</summary>
+        </member>
+        <member name="P:TracksRs.Track.Scope">
+            <summary>The managed game objects and callbacks of this track.</summary>
+        </member>
+        <member name="P:TracksRs.Track.Name">
+            <summary>Name of the track. Used as the identity inside a <see cref="T:TracksRs.TracksHolder"/>.</summary>
+        </member>
+        <member name="M:TracksRs.Track.Reset">
+            <summary>Reset the track to its default state (keeps the native pointer).</summary>
+            <remarks>Also removes every game object and game object callback.</remarks>
+        </member>
+        <member name="M:TracksRs.Track.RegisterGameObject(System.IntPtr)">
+            <summary>Register a raw game object pointer with this track.</summary>
+        </member>
+        <member name="M:TracksRs.Track.UnregisterGameObject(System.IntPtr)">
+            <summary>Remove a raw game object pointer from this track.</summary>
+        </member>
+        <member name="M:TracksRs.Track.RegisterGameObject(System.Object)">
+            <summary>
+            Register a managed object, such as a Unity <c>Transform</c>, with this track.
+            Registering an object that is already on the track does nothing.
+            </summary>
+            <remarks>
+            The library keeps the object alive while it is on the track and releases it on
+            <see cref="M:TracksRs.Track.UnregisterGameObject(System.Object)"/>, <see cref="M:TracksRs.Track.Reset"/>, or when the track is
+            destroyed. Read the objects back with <see cref="M:TracksRs.Track.GetGameObjects``1"/>.
+            Don't mix managed objects and raw pointers on one track.
+            </remarks>
+        </member>
+        <member name="M:TracksRs.Track.UnregisterGameObject(System.Object)">
+            <summary>
+            Remove a managed object registered with <see cref="M:TracksRs.Track.RegisterGameObject(System.Object)"/>.
+            Does nothing if it is not on this track.
+            </summary>
+        </member>
+        <member name="M:TracksRs.Track.GetGameObjects``1">
+            <summary>The managed objects registered with this track.</summary>
+            <remarks>Allocates a new array; in per-frame code use <see cref="M:TracksRs.Track.GetGameObjects``1(``0[]@)"/>.</remarks>
+            <exception cref="T:System.InvalidOperationException">The track has a raw pointer registered.</exception>
+            <exception cref="T:System.InvalidCastException">An object on the track is not a <typeparamref name="T"/>.</exception>
+        </member>
+        <member name="M:TracksRs.Track.GetGameObjects``1(``0[]@)">
+            <summary>
+            Copy the managed objects registered with this track into <paramref name="buffer"/>
+            and return how many there are. The buffer is replaced with a larger one only when
+            it is too small, so passing the same buffer every frame allocates nothing once it
+            has grown. Entries past the returned count are left as they were.
+            </summary>
+            <exception cref="T:System.InvalidOperationException">The track has a raw pointer registered.</exception>
+            <exception cref="T:System.InvalidCastException">An object on the track is not a <typeparamref name="T"/>.</exception>
+        </member>
+        <member name="M:TracksRs.Track.GetGameObjects">
+            <summary>The raw game object pointers registered with this track.</summary>
+            <remarks>Allocates a new array; in per-frame code use <see cref="M:TracksRs.Track.GetGameObjects(System.IntPtr[]@)"/>.</remarks>
+        </member>
+        <member name="M:TracksRs.Track.GetGameObjects(System.IntPtr[]@)">
+            <summary>
+            Copy the game object pointers registered with this track into
+            <paramref name="buffer"/> and return how many there are. The buffer is replaced
+            with a larger one only when it is too small, so passing the same buffer every
+            frame allocates nothing once it has grown. Entries past the returned count are
+            left as they were.
+            </summary>
+        </member>
+        <member name="M:TracksRs.Track.ReadGameObjects(System.Int32@)">
+            <summary>
+            The track's native game object array and its length (zero when empty).
+            </summary>
+            <remarks>
+            Unsafe: the array is owned by the native track and stays valid only until the
+            track's objects change or the track is destroyed. Callers must finish reading it
+            before anything else touches the track, and keep <c>this</c> alive until then.
+            </remarks>
+        </member>
+        <member name="M:TracksRs.Track.RegisterGameObjectCallback``1(System.Action{``0,System.Boolean})">
+            <summary>
+            Subscribe to managed game objects (see <see cref="M:TracksRs.Track.RegisterGameObject(System.Object)"/>)
+            being added to or removed from this track. Raw pointers and objects that are not a
+            <typeparamref name="T"/> are skipped.
+            </summary>
+            <remarks>
+            The subscription lasts until the returned registration is disposed or the track is
+            destroyed or reset; there is no need to keep the registration referenced.
+            Exceptions thrown by <paramref name="callback"/> are swallowed: they must never
+            unwind into native code.
+            </remarks>
+        </member>
+        <member name="M:TracksRs.Track.RegisterGameObjectCallback(System.Action{System.IntPtr,System.Boolean})">
+            <summary>
+            Subscribe to game object added/removed notifications, as raw pointers.
+            </summary>
+            <remarks>
+            The subscription lasts until the returned registration is disposed or the track is
+            destroyed or reset; there is no need to keep the registration referenced.
+            Exceptions thrown by <paramref name="callback"/> are swallowed: they must never
+            unwind into native code.
+            </remarks>
+        </member>
+        <member name="M:TracksRs.Track.GetProperty(System.String)">
+            <summary>Get a registered value property by string id, or null.</summary>
+        </member>
+        <member name="M:TracksRs.Track.GetProperty(TracksRs.PropertyNames)">
+            <summary>Get a well-known value property, or null.</summary>
+        </member>
+        <member name="M:TracksRs.Track.RegisterProperty(System.String,TracksRs.ValueProperty)">
+            <summary>Register a copy of <paramref name="property"/> under a string id.</summary>
+        </member>
+        <member name="M:TracksRs.Track.GetPathProperty(System.String)">
+            <summary>Get a registered path property by string id, or null.</summary>
+        </member>
+        <member name="M:TracksRs.Track.GetPathProperty(TracksRs.PropertyNames)">
+            <summary>Get a well-known path property, or null.</summary>
+        </member>
+        <member name="M:TracksRs.Track.RegisterPathProperty(System.String,TracksRs.PathProperty)">
+            <summary>Register a copy of <paramref name="property"/> under a string id.</summary>
+        </member>
+        <member name="M:TracksRs.Track.GetValues">
+            <summary>
+            Copy the current values of every value property. Use <see cref="T:TracksRs.TrackValuesBatch"/>
+            to read many tracks in one call.
+            </summary>
+        </member>
+        <member name="M:TracksRs.Track.GetPathValues(System.Single,TracksRs.BaseProviderContext)">
+            <summary>Interpolate every path property at <paramref name="time"/>.</summary>
+        </member>
+        <member name="M:TracksRs.Track.GetPathValues(System.Single[],TracksRs.TrackPathValues[],System.Int32,TracksRs.BaseProviderContext)">
+            <summary>
+            Interpolate every path property at many times in one native call, for example
+            once per visible object on this track: <paramref name="results"/>[i] receives the
+            values at <paramref name="times"/>[i], for i below <paramref name="count"/>.
+            </summary>
+            <remarks>
+            Native code writes straight into <paramref name="results"/>; reuse the same array
+            every frame and nothing is allocated.
+            </remarks>
+        </member>
+        <member name="T:TracksRs.GameObjectCallbackRegistration">
+            <summary>
+            A game object callback subscription. Dispose it to unsubscribe. The library keeps
+            the subscription alive on its own; holding this object is only needed to unsubscribe.
+            </summary>
+        </member>
+        <member name="M:TracksRs.GameObjectCallbackRegistration.Forget">
+            <summary>The native track and its callback are gone; nothing is left to remove.</summary>
+        </member>
+        <member name="T:TracksRs.TrackScope">
+            <summary>
+            The managed game objects and callback registrations of one native track, so they
+            stay reachable exactly as long as the track can use them.
+            </summary>
+            <remarks>
+            A scope is identified by something that does not move with the native track: the
+            owning <see cref="T:TracksRs.Track"/> wrapper while the track stands alone, then its holder and
+            <see cref="T:TracksRs.TrackKey"/> once <see cref="M:TracksRs.TracksHolder.AddTrack(TracksRs.Track)"/> adopts it. A holder can
+            move its tracks in memory and hands out a new wrapper per lookup, so neither a native
+            pointer nor a borrowed wrapper would do.
+            </remarks>
+        </member>
+        <member name="M:TracksRs.TrackScope.CurrentTrackPointer">
+            <summary>Where the native track is now, or zero if it is gone.</summary>
+        </member>
+        <member name="P:TracksRs.TrackScope.LifetimeOwner">
+            <summary>The object whose lifetime keeps the native track alive.</summary>
+        </member>
+        <member name="T:TracksRs.TrackRoots">
+            <summary>
+            Keeps managed objects that native tracks point at alive, so callers never manage
+            <see cref="T:System.Runtime.InteropServices.GCHandle"/>s or keep callback registrations reachable themselves.
+            </summary>
+            <remarks>
+            <para>
+            Everything is stored per track, in its <see cref="T:TracksRs.TrackScope"/>. Each managed game
+            object gets a <see cref="T:System.Runtime.InteropServices.GCHandle"/> for every track it is on; the handle's pointer is
+            what that native track stores. Callback registrations are held by the scope so their
+            delegates cannot be collected while native code can still call them.
+            </para>
+            <para>
+            Every path that destroys or clears a native track (<see cref="T:TracksRs.Track"/> disposal,
+            <see cref="M:TracksRs.Track.Reset"/>, <see cref="T:TracksRs.TracksHolder"/> disposal, a failed
+            <see cref="M:TracksRs.TracksHolder.AddTrack(TracksRs.Track)"/>) releases its scope. All members are thread-safe
+            because holders and tracks may be finalized on the finalizer thread.
+            </para>
+            </remarks>
+        </member>
+        <member name="M:TracksRs.TrackRoots.AddObject(TracksRs.TrackScope,System.Object)">
+            <summary>
+            Root <paramref name="gameObject"/> for the scope's track and return the pointer to
+            register natively, or <see cref="F:System.IntPtr.Zero"/> if it is already on the track.
+            </summary>
+        </member>
+        <member name="M:TracksRs.TrackRoots.FindObject(TracksRs.TrackScope,System.Object)">
+            <summary>The pointer registered for <paramref name="gameObject"/> on the track, or zero.</summary>
+        </member>
+        <member name="M:TracksRs.TrackRoots.RemoveObject(TracksRs.TrackScope,System.Object)">
+            <summary>
+            Drop <paramref name="gameObject"/> from the track. Call only after native code no
+            longer holds its pointer, because its handle is freed here.
+            </summary>
+        </member>
+        <member name="M:TracksRs.TrackRoots.TryResolve(TracksRs.TrackScope,System.IntPtr,System.Object@)">
+            <summary>The managed object behind a pointer registered on the track, if any.</summary>
+        </member>
+        <member name="M:TracksRs.TrackRoots.Resolve``1(TracksRs.TrackScope,TracksRs.Interop.NativeGameObject*,System.Int32,``0[])">
+            <summary>
+            Map the track's native game object array (<paramref name="count"/> entries) to
+            managed objects in one lock. Throws if a pointer was not registered as a managed object or is not a
+            <typeparamref name="T"/>.
+            </summary>
+        </member>
+        <member name="M:TracksRs.TrackRoots.RemoveCallback(TracksRs.TrackScope,TracksRs.GameObjectCallbackRegistration)">
+            <summary>
+            Drop a callback registration. Returns false if the track was reset or destroyed since,
+            in which case the native callback no longer exists.
+            </summary>
+        </member>
+        <member name="M:TracksRs.TrackRoots.Release(TracksRs.TrackScope)">
+            <summary>
+            The native track was destroyed: release its objects and callbacks, and refuse new
+            ones. Call after the native call, never before.
+            </summary>
+        </member>
+        <member name="M:TracksRs.TrackRoots.Clear(TracksRs.TrackScope)">
+            <summary>
+            The native track was reset: release its objects and mark its callback registrations
+            as gone. The scope stays usable. Call after the native call, never before.
+            </summary>
+        </member>
+        <member name="T:TracksRs.TracksException">
+            <summary>
+            Thrown when a native call reports an error. The native library catches
+            every Rust panic at the FFI boundary, so a <see cref="T:TracksRs.TracksException"/>
+            means the engine detected a problem instead of aborting the process.
+            </summary>
+        </member>
+        <member name="T:TracksRs.TracksHolder">
+            <summary>
+            Owns a set of <see cref="T:TracksRs.Track"/> objects keyed by name and track key.
+            Adding a track transfers ownership of the track to the holder. Tracks
+            returned by the holder are borrowed and invalidated by later mutation.
+            </summary>
+        </member>
+        <member name="M:TracksRs.TracksHolder.ScopeFor(TracksRs.TrackKey)">
+            <summary>The scope of the track at <paramref name="key"/>, created on first use.</summary>
+        </member>
+        <member name="M:TracksRs.TracksHolder.RawTrackPointer(TracksRs.TrackKey)">
+            <summary>Where the track at <paramref name="key"/> currently is, without error checks.</summary>
+        </member>
+        <member name="P:TracksRs.TracksHolder.Count">
+            <summary>Number of tracks currently in the holder.</summary>
+        </member>
+        <member name="M:TracksRs.TracksHolder.AddTrack(TracksRs.Track)">
+            <summary>
+            Add a track and return its key. Ownership of <paramref name="track"/>
+            moves to the holder. Duplicate names are rejected with a
+            <see cref="T:TracksRs.TracksException"/>; the track has already been consumed in
+            that case and must not be used again.
+            </summary>
+        </member>
+        <member name="M:TracksRs.TracksHolder.TryGetTrack(TracksRs.TrackKey)">
+            <summary>Get a borrowed track by key, or null when it is missing.</summary>
+        </member>
+        <member name="M:TracksRs.TracksHolder.GetTrack(TracksRs.TrackKey)">
+            <summary>Get a borrowed track by key.</summary>
+        </member>
+        <member name="M:TracksRs.TracksHolder.TryGetTrackMut(TracksRs.TrackKey)">
+            <summary>Get a borrowed mutable track by key, or null when it is missing.</summary>
+        </member>
+        <member name="M:TracksRs.TracksHolder.TryGetTrackByName(System.String)">
+            <summary>Get a borrowed track by name, or null when it is missing.</summary>
+        </member>
+        <member name="M:TracksRs.TracksHolder.GetTrackByName(System.String)">
+            <summary>Get a borrowed track by name.</summary>
+        </member>
+        <member name="M:TracksRs.TracksHolder.TryGetTrackKey(System.String,TracksRs.TrackKey@)">
+            <summary>Look up the key of a track by name.</summary>
+        </member>
+        <member name="M:TracksRs.TracksHolder.GetTrackKey(System.String)">
+            <summary>Look up the key of a track by name.</summary>
+        </member>
+        <member name="T:TracksRs.TracksNativeObject">
+            <summary>
+            Base class for managed wrappers around native pointers. The wrapper keeps
+            the object that owns the pointer alive (for pointers borrowed from a
+            track/holder) and frees the pointer on <see cref="M:System.IDisposable.Dispose"/> when it owns
+            it. Disposing twice is a no-op.
+            </summary>
+        </member>
+        <member name="P:TracksRs.TracksNativeObject.IsDisposed">
+            <summary>True once this wrapper has been disposed.</summary>
+        </member>
+        <member name="P:TracksRs.TracksNativeObject.Handle">
+            <summary>
+            The native pointer. Throws once disposed.
+            </summary>
+            <remarks>
+            After the call that receives this pointer, call <c>GC.KeepAlive</c> on its
+            wrapper. Without that, the wrapper can become unreachable once the pointer
+            has been read, and its finalizer may free the native object while the call
+            is still using it. The same applies to <see cref="P:TracksRs.TracksNativeObject.DangerousHandle"/>.
+            </remarks>
+        </member>
+        <member name="M:TracksRs.TracksNativeObject.TransferNativeOwnership">
+            <summary>
+            Hand the native pointer over to another owner (the tracks holder takes
+            ownership of tracks). The wrapper is marked disposed without freeing.
+            </summary>
+        </member>
+        <member name="T:TracksRs.Easings">
+            <summary>Easing helpers mirrored from the native library.</summary>
+        </member>
+        <member name="P:TracksRs.Easings.Count">
+            <summary>Number of available easing functions.</summary>
+        </member>
+        <member name="M:TracksRs.Easings.Evaluate(TracksRs.Easing,System.Single)">
+            <summary>Evaluate an easing function at <paramref name="t"/>.</summary>
+        </member>
+        <member name="M:TracksRs.Easings.FromIndex(System.Int32)">
+            <summary>Look up an easing function by index, falling back to linear.</summary>
+        </member>
+        <member name="T:TracksRs.TracksRuntime">
+            <summary>
+            Global configuration and diagnostics for the native library.
+            </summary>
+        </member>
+        <member name="P:TracksRs.TracksRuntime.ThrowOnError">
+            <summary>
+            When true (the default), the safe wrappers check the native error slot
+            after every call and throw <see cref="T:TracksRs.TracksException"/> if the native
+            code caught a Rust panic. Disable only for hot paths where you call
+            <see cref="M:TracksRs.TracksRuntime.TryTakeError(System.String@)"/> yourself.
+            </summary>
+        </member>
+        <member name="P:TracksRs.TracksRuntime.Version">
+            <summary>Version of the loaded native library.</summary>
+        </member>
+        <member name="P:TracksRs.TracksRuntime.IsShutdown">
+            <summary>
+            Set before the process exits/Unity unloads the native plugin to stop
+            finalizers from calling into an unloaded library. Objects that were not
+            disposed explicitly are intentionally leaked instead.
+            </summary>
+        </member>
+        <member name="M:TracksRs.TracksRuntime.Shutdown">
+            <summary>Disable native calls from finalizers. Call from an app/editor quit hook.</summary>
+        </member>
+        <member name="M:TracksRs.TracksRuntime.ClearError">
+            <summary>Clear the pending native error for the current thread.</summary>
+        </member>
+        <member name="M:TracksRs.TracksRuntime.TryTakeError(System.String@)">
+            <summary>
+            Take the pending native error for the current thread without throwing.
+            </summary>
+        </member>
+        <member name="T:TracksRs.Easing">
+            <summary>Easing functions exposed by the native library.</summary>
+        </member>
+        <member name="T:TracksRs.PropertyNames">
+            <summary>Well-known track property names.</summary>
+        </member>
+        <member name="T:TracksRs.TracksValueType">
+            <summary>The value shape stored by a base value or point definition.</summary>
+        </member>
+        <member name="T:TracksRs.TracksEventKind">
+            <summary>Event kinds understood by the coroutine and timeline managers.</summary>
+        </member>
+        <member name="T:TracksRs.PathBlend">
+            <summary>The interpolation state of a path property.</summary>
+        </member>
+        <member name="T:TracksRs.TrackKey">
+            <summary>Identifies a track inside a <see cref="T:TracksRs.TracksHolder"/>.</summary>
+        </member>
+        <member name="T:TracksRs.EventId">
+            <summary>Identifies an event added to a <see cref="T:TracksRs.TimelineCoroutineManager"/>.</summary>
+        </member>
+        <member name="T:TracksRs.TracksTime">
+            <summary>An instant of unix time as reported by the native clock.</summary>
+        </member>
+        <member name="T:TracksRs.TracksValue">
+            <summary>
+            A value produced by interpolating a point definition or stored in a
+            complex base value. Check <see cref="P:TracksRs.TracksValue.Type"/> before reading it.
+            </summary>
+        </member>
+    </members>
+</doc>
