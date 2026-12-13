@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using TracksRs.Interop;
 
-#if NETSTANDARD2_0
+#if NETSTANDARD
 using ArgumentNullException = TracksRs.Compat.ArgumentNullExceptionCompat;
 #endif
 
@@ -13,7 +13,7 @@ namespace TracksRs;
 /// Adding a track transfers ownership of the track to the holder. Tracks
 /// returned by the holder are borrowed and invalidated by later mutation.
 /// </summary>
-public sealed class TracksHolder : TracksNativeObject
+public sealed partial class TracksHolder : TracksNativeObject
 {
     public TracksHolder() : base(CreateHolder(), true) { }
 

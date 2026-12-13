@@ -184,10 +184,11 @@ def native_meta(relative: pathlib.Path, guid: str) -> str:
             standalone_enabled=1,
         )
     if "macOS" in parts:
+        # build-native.sh makes a universal (arm64 + x86_64) dylib.
         return NATIVE_PLUGIN_META.format(
             guid=guid,
             editor_enabled=1,
-            cpu="x86_64",
+            cpu="AnyCPU",
             editor_os_line="        OS: OSX\n",
             standalone="OSXUniversal",
             standalone_enabled=1,

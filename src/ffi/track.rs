@@ -617,7 +617,7 @@ pub unsafe extern "C" fn track_get_path_properties_map(track: *mut Track) -> CPa
 }
 
 impl CPropertiesValues {
-    fn from_map(properties: &PropertiesMap) -> Self {
+    pub(crate) fn from_map(properties: &PropertiesMap) -> Self {
         CPropertiesValues {
             position: properties.position.get_value().into(),
             offset_position: properties.offset_position.get_value().into(),
@@ -640,7 +640,7 @@ impl CPropertiesValues {
 }
 
 impl CPathPropertiesValues {
-    fn from_map(map: &PathPropertiesMap, time: f32, ctx: &BaseProviderContext) -> Self {
+    pub(crate) fn from_map(map: &PathPropertiesMap, time: f32, ctx: &BaseProviderContext) -> Self {
         CPathPropertiesValues {
             position: map.position.interpolate(time, ctx).into(),
             offset_position: map.offset_position.interpolate(time, ctx).into(),

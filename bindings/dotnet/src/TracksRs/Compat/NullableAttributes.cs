@@ -1,9 +1,11 @@
-#if NETSTANDARD2_0
+#if NETSTANDARD
 // The .NET Standard 2.0 reference assemblies do not contain these attributes,
 // but the C# compiler recognizes them by full name. Defining them here lets the
 // netstandard2.0 build use the same nullable and caller-expression contracts as
 // the .NET 10 build.
 
+// netstandard2.1 already has these.
+#if NETSTANDARD2_0
 namespace System.Diagnostics.CodeAnalysis
 {
     [AttributeUsage(
@@ -25,6 +27,7 @@ namespace System.Diagnostics.CodeAnalysis
         public bool ParameterValue { get; }
     }
 }
+#endif
 
 namespace System.Runtime.CompilerServices
 {

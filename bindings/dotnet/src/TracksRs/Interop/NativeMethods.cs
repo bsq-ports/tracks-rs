@@ -2,7 +2,7 @@ using System;
 using System.Runtime.InteropServices;
 using TracksRs;
 
-#if !NETSTANDARD2_0
+#if !NETSTANDARD
 using System.Runtime.CompilerServices;
 #endif
 
@@ -57,7 +57,7 @@ internal static partial class NativeMethods
         }
     }
 
-#if !NETSTANDARD2_0
+#if !NETSTANDARD
     // ---- panic firewall / diagnostics ---------------------------------
 
     [LibraryImport(LibraryName)]
@@ -406,6 +406,27 @@ internal static partial class NativeMethods
     [LibraryImport(LibraryName)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial void destroy_timeline_coroutine_manager(IntPtr manager);
+
+    // Unsafe: `keys` and `output` must each point to `length` elements that stay valid
+    // for the call. The native side reads one, writes the other and keeps neither.
+    [LibraryImport(LibraryName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static unsafe partial void tracks_holder_get_properties_values_batch(
+        IntPtr holder, NativeTrackKey* keys, UIntPtr length, NativeCPropertiesValues* output);
+
+    // Unsafe: `queries` and `output` must each point to `length` elements that stay valid
+    // for the call. The native side reads one, writes the other and keeps neither.
+    [LibraryImport(LibraryName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static unsafe partial void tracks_holder_get_path_properties_values_batch(
+        IntPtr holder, NativePathQuery* queries, UIntPtr length, IntPtr context, NativeCPathPropertiesValues* output);
+
+    // Unsafe: `events` and `ids` must each point to `length` elements that stay valid
+    // for the call. The native side clones each event and keeps no pointer.
+    [LibraryImport(LibraryName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static unsafe partial void timeline_add_events(
+        IntPtr manager, float bpm, IntPtr* events, UIntPtr length, NativeCEventId* ids);
 
     [LibraryImport(LibraryName)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

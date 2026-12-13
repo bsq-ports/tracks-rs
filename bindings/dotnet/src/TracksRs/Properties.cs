@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using TracksRs.Interop;
 using System.Numerics;
 
-#if NETSTANDARD2_0
+#if NETSTANDARD
 using ArgumentNullException = TracksRs.Compat.ArgumentNullExceptionCompat;
 #endif
 
@@ -296,7 +296,7 @@ public readonly struct TrackPathValues
 /// <c>animation</c> field. Properties obtained from it are borrowed and stay
 /// valid until the map is disposed.
 /// </summary>
-public sealed class PathPropertiesMap : TracksNativeObject
+public sealed partial class PathPropertiesMap : TracksNativeObject
 {
     private PathPropertiesMap(IntPtr handle) : base(handle, true) { }
 

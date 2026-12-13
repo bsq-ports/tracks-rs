@@ -194,6 +194,14 @@ internal struct NativeTrackKey
     public NativeTrackKey(ulong value) { Value = value; }
 }
 
+/// <summary>Matches the native <c>CPathQuery</c>.</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal struct NativePathQuery
+{
+    public NativeTrackKey TrackKey;
+    public float Time;
+}
+
 [StructLayout(LayoutKind.Sequential)]
 internal struct NativeCEventId
 {

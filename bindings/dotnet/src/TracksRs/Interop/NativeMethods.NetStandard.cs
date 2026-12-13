@@ -1,4 +1,4 @@
-#if NETSTANDARD2_0
+#if NETSTANDARD
 using System;
 using System.Runtime.InteropServices;
 
@@ -241,6 +241,24 @@ internal static partial class NativeMethods
 
     [DllImport(LibraryName, CallingConvention = Cdecl, ExactSpelling = true)]
     internal static extern void destroy_timeline_coroutine_manager(IntPtr manager);
+
+    // Unsafe: `keys` and `output` must each point to `length` elements that stay valid
+    // for the call. The native side reads one, writes the other and keeps neither.
+    [DllImport(LibraryName, CallingConvention = Cdecl, ExactSpelling = true)]
+    internal static extern unsafe void tracks_holder_get_properties_values_batch(
+        IntPtr holder, NativeTrackKey* keys, UIntPtr length, NativeCPropertiesValues* output);
+
+    // Unsafe: `queries` and `output` must each point to `length` elements that stay valid
+    // for the call. The native side reads one, writes the other and keeps neither.
+    [DllImport(LibraryName, CallingConvention = Cdecl, ExactSpelling = true)]
+    internal static extern unsafe void tracks_holder_get_path_properties_values_batch(
+        IntPtr holder, NativePathQuery* queries, UIntPtr length, IntPtr context, NativeCPathPropertiesValues* output);
+
+    // Unsafe: `events` and `ids` must each point to `length` elements that stay valid
+    // for the call. The native side clones each event and keeps no pointer.
+    [DllImport(LibraryName, CallingConvention = Cdecl, ExactSpelling = true)]
+    internal static extern unsafe void timeline_add_events(
+        IntPtr manager, float bpm, IntPtr* events, UIntPtr length, NativeCEventId* ids);
 
     [DllImport(LibraryName, CallingConvention = Cdecl, ExactSpelling = true)]
     internal static extern NativeCEventId timeline_add_event(

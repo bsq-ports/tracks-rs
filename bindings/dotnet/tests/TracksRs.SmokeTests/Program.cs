@@ -36,6 +36,10 @@ internal static class Program
         Run("callbacks survive without caller references", CallbackRootingTest);
         Run("destroying tracks releases game objects", GameObjectReleaseTest);
         Run("game objects survive the holder moving its tracks", HolderGrowthTest);
+        Run("holder batches by key", HolderBatchTest);
+        Run("timeline adds events in bulk", TimelineAddEventsTest);
+        Run("span batch overloads", SpanBatchTest);
+        Run("easing names parse", EasingParseTest);
 
         if (_failures == 0)
         {
@@ -47,6 +51,130 @@ internal static class Program
         Console.WriteLine();
         Console.WriteLine($"{_failures} smoke test(s) failed.");
         Environment.ExitCode = 1;
+    }
+
+    private static void HolderBatchTest()
+    {
+        using var context = new BaseProviderContext();
+        using var holder = new TracksHolder();
+        var up = holder.AddTrack(new Track("up"));
+        var fade = holder.AddTrack(new Track("fade"));
+
+        using var upPath = BasePointDefinition.Parse("[[0, 0, 0, 0], [0, 10, 0, 1]]", TracksValueType.Vector3, context);
+        using var fadePath = BasePointDefinition.Parse("[[1, 0], [0, 1]]", TracksValueType.Float, context);
+        using var dissolve = BasePointDefinition.Parse("[[0.5, 0]]", TracksValueType.Float, context);
+        using var timeline = new TimelineCoroutineManager();
+        using (var e = EventData.AssignPathAnimation(0f, Easing.EaseLinear, 0, 0f, PropertyNames.OffsetPosition, upPath, up))
+            timeline.AddEvent(60f, e);
+        using (var e = EventData.AssignPathAnimation(0f, Easing.EaseLinear, 0, 0f, PropertyNames.Dissolve, fadePath, fade))
+            timeline.AddEvent(60f, e);
+        using (var e = EventData.AnimateTrack(0f, Easing.EaseLinear, 0, 0f, PropertyNames.Dissolve, dissolve, fade))
+            timeline.AddEvent(60f, e);
+        timeline.Apply(1f, context, holder);
+
+        var keys = new[] { up, TrackKey.Null, fade };
+        var values = new TrackValues[3];
+        holder.GetValues(keys, values, 3);
+        Check(values[0].Dissolve == null, "up has no dissolve");
+        Check(values[1].Dissolve == null && values[1].Position == null, "null key yields empty values");
+        Check(values[2].Dissolve is { } d && Math.Abs(d - 0.5f) < 1e-5f, $"fade dissolve is {values[2].Dissolve}");
+
+        var queries = new[] { new PathQuery(up, 0.25f), new PathQuery(fade, 1f), new PathQuery(TrackKey.Null, 0.5f) };
+        var paths = new TrackPathValues[3];
+        holder.GetPathValues(queries, paths, 3, context);
+        var single = holder.GetTrack(up).GetPathValues(0.25f, context);
+        Check(paths[0].OffsetPosition == single.OffsetPosition, $"up path {paths[0].OffsetPosition} matches {single.OffsetPosition}");
+        Check(paths[0].OffsetPosition is { } p && Math.Abs(p.Y - 2.5f) < 1e-5f, $"up path is {paths[0].OffsetPosition}");
+        Check(paths[1].Dissolve is { } f && Math.Abs(f) < 1e-5f, $"fade path at 1 is {paths[1].Dissolve}");
+        Check(paths[2].OffsetPosition == null && paths[2].Dissolve == null, "null key yields empty path values");
+
+        CheckThrows<ArgumentOutOfRangeException>(() => holder.GetValues(keys, new TrackValues[1], 3), "short results rejected");
+    }
+
+    private static void TimelineAddEventsTest()
+    {
+        using var context = new BaseProviderContext();
+        using var holder = new TracksHolder();
+        var key = holder.AddTrack(new Track("bulk"));
+        using var low = BasePointDefinition.Parse("[[0.25, 0]]", TracksValueType.Float, context);
+        using var high = BasePointDefinition.Parse("[[0.75, 0]]", TracksValueType.Float, context);
+        using var first = EventData.AnimateTrack(0f, Easing.EaseLinear, 0, 0f, PropertyNames.Dissolve, low, key);
+        using var second = EventData.AnimateTrack(0f, Easing.EaseLinear, 0, 2f, PropertyNames.Dissolve, high, key);
+
+        using var timeline = new TimelineCoroutineManager();
+        var ids = new EventId[3];
+        timeline.AddEvents(60f, new EventData?[] { first, null, second }, ids, 3);
+        Check(ids[0].IsValid && ids[2].IsValid && !ids[1].IsValid, "ids are valid except for the null entry");
+
+        timeline.Apply(1f, context, holder);
+        Check(holder.GetTrack(key).GetValues().Dissolve is { } a && Math.Abs(a - 0.25f) < 1e-5f, "first event active at 1");
+        timeline.Apply(3f, context, holder);
+        Check(holder.GetTrack(key).GetValues().Dissolve is { } b && Math.Abs(b - 0.75f) < 1e-5f, "second event active at 3");
+        Check(timeline.RemoveEvent(ids[2]), "bulk ids can be removed");
+        timeline.Apply(3f, context, holder);
+        Check(holder.GetTrack(key).GetValues().Dissolve is { } c && Math.Abs(c - 0.25f) < 1e-5f, "first event active again");
+
+        Span<EventId> spanIds = stackalloc EventId[1];
+        timeline.AddEvents(60f, new EventData?[] { second }, spanIds);
+        Check(spanIds[0].IsValid, "span form returns ids");
+    }
+
+    private static void SpanBatchTest()
+    {
+        using var context = new BaseProviderContext();
+        using var floats = FloatPointDefinition.Parse("[[0, 0], [1, 1]]", context);
+        using var vectors = Vector3PointDefinition.Parse("[[0, 0, 0, 0], [2, 4, 6, 1]]", context);
+        using var colors = Vector4PointDefinition.Parse("[[0, 0, 0, 0, 0], [1, 1, 1, 1, 1]]", context);
+        using var rotations = QuaternionPointDefinition.Parse("[[0, 0, 0, 0], [0, 90, 0, 1]]", context);
+        ReadOnlySpan<float> times = stackalloc float[] { 0f, 0.5f, 1f };
+
+        Span<float> f = stackalloc float[3];
+        floats.InterpolateBatch(times, f, context);
+        Check(Math.Abs(f[1] - 0.5f) < 1e-5f, $"float span value is {f[1]}");
+
+        Span<Vector3> v = stackalloc Vector3[3];
+        vectors.InterpolateBatch(times, v, context);
+        Check(v[1] == vectors.InterpolateBatch(new[] { 0.5f }, context)[0], $"vector3 span value is {v[1]}");
+
+        Span<Vector4> c = stackalloc Vector4[3];
+        colors.InterpolateBatch(times, c, context);
+        Check(c[2] == new Vector4(1, 1, 1, 1), $"vector4 span value is {c[2]}");
+
+        Span<Quaternion> q = stackalloc Quaternion[3];
+        rotations.InterpolateBatch(times, q, context);
+        Check(q[2] == rotations.InterpolateBatch(new[] { 1f }, context)[0], $"quaternion span value is {q[2]}");
+
+        using var holder = new TracksHolder();
+        var key = holder.AddTrack(new Track("span"));
+        using var path = BasePointDefinition.Parse("[[0, 0, 0, 0], [0, 10, 0, 1]]", TracksValueType.Vector3, context);
+        using var timeline = new TimelineCoroutineManager();
+        using (var e = EventData.AssignPathAnimation(0f, Easing.EaseLinear, 0, 0f, PropertyNames.OffsetPosition, path, key))
+            timeline.AddEvent(60f, e);
+        timeline.Apply(1f, context, holder);
+
+        var track = holder.GetTrack(key);
+        var results = new TrackPathValues[3];
+        track.GetPathValues(times, results, context);
+        Check(results[1].OffsetPosition == track.GetPathValues(0.5f, context).OffsetPosition, "track span path matches");
+
+        var keys = new TrackValues[1];
+        holder.GetValues(new[] { key }.AsSpan(), keys);
+        Check(keys[0].OffsetPosition == null, "span holder values");
+
+        using var map = PathPropertiesMap.Parse("{\"dissolve\": [[1, 0], [0, 1]]}", context);
+        var mapResults = new TrackPathValues[2];
+        PathPropertiesMap.GetValues(new PathPropertiesMap?[] { map, null }, new[] { 1f, 0f }, mapResults, context);
+        Check(mapResults[0].Dissolve is { } m && Math.Abs(m) < 1e-5f && mapResults[1].Dissolve == null, "span map values");
+    }
+
+    private static void EasingParseTest()
+    {
+        Check(Easings.TryParse("easeInOutBack", out var back) && back == Easing.EaseInOutBack, "easeInOutBack");
+        Check(Easings.TryParse("easeStep", out var step) && step == Easing.EaseStep, "easeStep");
+        Check(!Easings.TryParse("easeNope", out var nope) && nope == Easing.EaseLinear, "unknown falls back to linear");
+        Check(!Easings.TryParse("3", out _), "numeric names are rejected");
+        Check(!Easings.TryParse(null, out _), "null is rejected");
+        Check(Math.Abs(Easings.Evaluate(Easing.EaseLinear, 0.3f) - 0.3f) < 1e-6f, "linear evaluates");
     }
 
     private static void RuntimeVersion()

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using TracksRs.Interop;
 
-#if NETSTANDARD2_0
+#if NETSTANDARD
 using ArgumentNullException = TracksRs.Compat.ArgumentNullExceptionCompat;
 #endif
 
@@ -277,7 +277,7 @@ public sealed class CoroutineManager : TracksNativeObject
 /// A seekable timeline of events. Events may be added and removed at any
 /// time and applied at any song time, forwards or backwards.
 /// </summary>
-public sealed class TimelineCoroutineManager : TracksNativeObject
+public sealed partial class TimelineCoroutineManager : TracksNativeObject
 {
     public TimelineCoroutineManager() : base(CreateManager(), true) { }
 

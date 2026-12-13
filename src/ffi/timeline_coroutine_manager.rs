@@ -95,6 +95,42 @@ pub unsafe extern "C" fn timeline_add_event(
     })
 }
 
+/// Adds `len` events in one call: `out_ids[i]` receives the id of `events[i]`, or an invalid id
+/// if that entry is null. Same rules as `timeline_add_event`; when two events on one property
+/// start at the same time, the later entry wins.
+///
+/// Does nothing if `manager`, `events` or `out_ids` is null.
+///
+/// # Safety
+/// - `manager` must be a valid pointer to a `TimelineCoroutineManager`.
+/// - `events` must point to `len` entries, each null or a pointer returned by `event_data_to_rust`.
+///   The data is cloned, so the caller retains ownership.
+/// - `out_ids` must point to `len` writable `CEventId`s.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn timeline_add_events(
+    manager: *mut TimelineCoroutineManager,
+    bpm: f32,
+    events: *const *const EventData,
+    len: usize,
+    out_ids: *mut CEventId,
+) {
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("timeline_add_events", (), || {
+        if manager.is_null() || events.is_null() || out_ids.is_null() {
+            return;
+        }
+        let manager = unsafe { &mut *manager };
+        let events = unsafe { std::slice::from_raw_parts(events, len) };
+        let out_ids = unsafe { std::slice::from_raw_parts_mut(out_ids, len) };
+        for (slot, &event) in out_ids.iter_mut().zip(events) {
+            *slot = match unsafe { event.as_ref() } {
+                Some(event) => manager.add_event(bpm, event.clone()).into(),
+                None => CEventId::invalid(),
+            };
+        }
+    })
+}
+
 /// Removes the event with `id`, as returned by `timeline_add_event`.
 /// Returns false if it was already removed or never existed.
 ///

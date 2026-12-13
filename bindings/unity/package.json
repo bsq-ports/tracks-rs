@@ -3,7 +3,7 @@
   "version": "0.2.0",
   "displayName": "Tracks RS",
   "description": "Managed Unity bindings for the tracks-rs animation engine, including a panic-safe C ABI and bundled native plugins for Windows, Linux and Android.",
-  "unity": "2019.4",
+  "unity": "2021.2",
   "keywords": [
     "tracks",
     "heck",

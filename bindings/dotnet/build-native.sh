@@ -53,6 +53,16 @@ build_linux_x64() {
 
 build_win_x64() {
 	echo "== win-x64"
+	case "$(uname -s)" in
+		MINGW* | MSYS* | CYGWIN*)
+			# Native Windows host (Git Bash/MSYS2): build with the MSVC toolchain.
+			cargo_build --target x86_64-pc-windows-msvc
+			install_lib "$ROOT/target/x86_64-pc-windows-msvc/release/tracks_rs.dll" \
+				"$RUNTIMES/win-x64/native/tracks_rs.dll" \
+				"$UNITY_PLUGINS/Windows/x86_64/tracks_rs.dll"
+			return
+			;;
+	esac
 	if ! rustup target list --installed | grep -qx 'x86_64-pc-windows-gnu'; then
 		echo "  skipping: rustup target x86_64-pc-windows-gnu is not installed" >&2
 		return
@@ -95,23 +105,30 @@ build_android() {
 
 build_macos() {
 	echo "== macos"
-	local arch
-	arch="$(uname -m)"
-	local target unity_arch
-	if [ "$arch" = "arm64" ]; then
-		target="aarch64-apple-darwin"
-		unity_arch="arm64"
-	else
-		target="x86_64-apple-darwin"
-		unity_arch="x86_64"
+	if ! have_cmd lipo; then
+		echo "  skipping: lipo not found (macOS builds need the Xcode command line tools)" >&2
+		return
 	fi
-	if ! rustup target list --installed | grep -qx "$target"; then
-		rustup target add "$target"
-	fi
-	cargo_build --target "$target"
-	install_lib "$ROOT/target/$target/release/libtracks_rs.dylib" \
-		"$RUNTIMES/osx-$unity_arch/native/libtracks_rs.dylib" \
+	local target
+	for target in aarch64-apple-darwin x86_64-apple-darwin; do
+		if ! rustup target list --installed | grep -qx "$target"; then
+			rustup target add "$target"
+		fi
+		cargo_build --target "$target"
+	done
+	# One universal dylib so the plugin loads in both Apple Silicon and Intel
+	# Editors and players (the Unity meta marks it AnyCPU / OSXUniversal).
+	local universal="$ROOT/target/universal-apple-darwin/release/libtracks_rs.dylib"
+	mkdir -p "$(dirname "$universal")"
+	lipo -create \
+		"$ROOT/target/aarch64-apple-darwin/release/libtracks_rs.dylib" \
+		"$ROOT/target/x86_64-apple-darwin/release/libtracks_rs.dylib" \
+		-output "$universal"
+	install_lib "$universal" \
+		"$RUNTIMES/osx-arm64/native/libtracks_rs.dylib" \
 		"$UNITY_PLUGINS/macOS/libtracks_rs.dylib"
+	mkdir -p "$RUNTIMES/osx-x64/native"
+	cp "$universal" "$RUNTIMES/osx-x64/native/libtracks_rs.dylib"
 }
 
 build_ios() {
@@ -138,10 +155,10 @@ build_managed() {
 	fi
 	dotnet build "$HERE/TracksRs.slnx" -c Release
 	mkdir -p "$UNITY_ROOT/Runtime/Managed"
-	cp "$HERE/src/TracksRs/bin/Release/netstandard2.0/TracksRs.dll" \
+	cp "$HERE/src/TracksRs/bin/Release/netstandard2.1/TracksRs.dll" \
 		"$UNITY_ROOT/Runtime/Managed/TracksRs.dll"
-	if [ -f "$HERE/src/TracksRs/bin/Release/netstandard2.0/TracksRs.xml" ]; then
-		cp "$HERE/src/TracksRs/bin/Release/netstandard2.0/TracksRs.xml" \
+	if [ -f "$HERE/src/TracksRs/bin/Release/netstandard2.1/TracksRs.xml" ]; then
+		cp "$HERE/src/TracksRs/bin/Release/netstandard2.1/TracksRs.xml" \
 			"$UNITY_ROOT/Runtime/Managed/TracksRs.xml"
 	fi
 	echo "  -> $UNITY_ROOT/Runtime/Managed/TracksRs.dll"

@@ -496,6 +496,15 @@ typedef struct CPathPropertiesValues {
 
 typedef void (*CGameObjectCallback)(struct GameObject, bool, void*);
 
+/**
+ * One path sample request for `tracks_holder_get_path_properties_values_batch`:
+ * the track to sample and the object's lifetime time (0..1) on it.
+ */
+typedef struct CPathQuery {
+  struct TrackKeyFFI track_key;
+  float time;
+} CPathQuery;
+
 
 
 #ifdef __cplusplus
@@ -1193,6 +1202,25 @@ struct CEventId timeline_add_event(struct TimelineCoroutineManager *manager,
                                    const struct EventData *event_data);
 
 /**
+ * Adds `len` events in one call: `out_ids[i]` receives the id of `events[i]`, or an invalid id
+ * if that entry is null. Same rules as `timeline_add_event`; when two events on one property
+ * start at the same time, the later entry wins.
+ *
+ * Does nothing if `manager`, `events` or `out_ids` is null.
+ *
+ * # Safety
+ * - `manager` must be a valid pointer to a `TimelineCoroutineManager`.
+ * - `events` must point to `len` entries, each null or a pointer returned by `event_data_to_rust`.
+ *   The data is cloned, so the caller retains ownership.
+ * - `out_ids` must point to `len` writable `CEventId`s.
+ */
+void timeline_add_events(struct TimelineCoroutineManager *manager,
+                         float bpm,
+                         const struct EventData *const *events,
+                         uintptr_t len,
+                         struct CEventId *out_ids);
+
+/**
  * Removes the event with `id`, as returned by `timeline_add_event`.
  * Returns false if it was already removed or never existed.
  *
@@ -1679,6 +1707,39 @@ struct TrackKeyFFI tracks_holder_get_track_key(struct TracksHolder *holder, cons
  * - `holder` must be null or a valid pointer to a `TracksHolder`.
  */
 uintptr_t tracks_holder_count(const struct TracksHolder *holder);
+
+/**
+ * Copy the current property values of `len` tracks, looked up by key, in one call:
+ * `out[i]` receives the values of `keys[i]`. A null or unknown key yields empty values.
+ *
+ * Does nothing if `holder`, `keys` or `out` is null.
+ *
+ * # Safety
+ * - `holder` must be null or a valid pointer to a `TracksHolder`.
+ * - `keys` must point to `len` readable keys, and `out` to `len` writable `CPropertiesValues`.
+ */
+void tracks_holder_get_properties_values_batch(const struct TracksHolder *holder,
+                                               const struct TrackKeyFFI *keys,
+                                               uintptr_t len,
+                                               struct CPropertiesValues *out);
+
+/**
+ * Interpolate the path properties of many (track, time) pairs in one call, across any
+ * number of tracks: `out[i]` receives the values of `queries[i].track_key` at
+ * `queries[i].time`. A null or unknown key yields empty values.
+ *
+ * Does nothing if any pointer is null.
+ *
+ * # Safety
+ * - `holder` must be null or a valid pointer to a `TracksHolder`.
+ * - `ctx` must be null or a valid pointer to a `BaseProviderContext`.
+ * - `queries` must point to `len` readable entries, and `out` to `len` writable `CPathPropertiesValues`.
+ */
+void tracks_holder_get_path_properties_values_batch(const struct TracksHolder *holder,
+                                                    const struct CPathQuery *queries,
+                                                    uintptr_t len,
+                                                    const struct BaseProviderContext *ctx,
+                                                    struct CPathPropertiesValues *out);
 
 #ifdef __cplusplus
 }  // extern "C"

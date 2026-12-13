@@ -1,6 +1,6 @@
 using System;
 
-#if NETSTANDARD2_0
+#if NETSTANDARD
 using ObjectDisposedException = TracksRs.Compat.ObjectDisposedExceptionCompat;
 #endif
 
@@ -113,6 +113,27 @@ public abstract class TracksNativeObject : IDisposable
 /// <summary>Easing helpers mirrored from the native library.</summary>
 public static class Easings
 {
+    /// <summary>
+    /// Parse a Heck easing name such as <c>easeInOutBack</c> or <c>easeStep</c>.
+    /// Case is ignored. Returns false, and <see cref="Easing.EaseLinear"/>, for null,
+    /// empty or unknown names.
+    /// </summary>
+    public static bool TryParse(string? name, out Easing easing)
+    {
+        // The enum members are the Heck names with a capital first letter. Enum.TryParse
+        // also accepts numbers ("3"), so a name must start with a letter.
+        if (!string.IsNullOrEmpty(name)
+            && char.IsLetter(name![0])
+            && Enum.TryParse(name, true, out easing)
+            && Enum.IsDefined(typeof(Easing), easing))
+        {
+            return true;
+        }
+
+        easing = Easing.EaseLinear;
+        return false;
+    }
+
     /// <summary>Number of available easing functions.</summary>
     public static int Count => Interop.NativeMethods.get_easing_function_count();
 

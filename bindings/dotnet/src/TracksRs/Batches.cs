@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using TracksRs.Interop;
 
-#if NETSTANDARD2_0
+#if NETSTANDARD
 using ArgumentNullException = TracksRs.Compat.ArgumentNullExceptionCompat;
 using ObjectDisposedException = TracksRs.Compat.ObjectDisposedExceptionCompat;
 #endif

@@ -1,7 +1,8 @@
 use crate::animation::track::Track;
 use crate::animation::tracks_holder::TrackKey;
 use crate::animation::tracks_holder::TracksHolder;
-use crate::ffi::track::TrackKeyFFI;
+use crate::base_provider_context::BaseProviderContext;
+use crate::ffi::track::{CPathPropertiesValues, CPropertiesValues, TrackKeyFFI};
 use std::ffi::CStr;
 use std::ptr;
 
@@ -186,4 +187,91 @@ pub unsafe extern "C" fn tracks_holder_count(holder: *const TracksHolder) -> usi
         // SlotMap::len is available on the field; we access it via its internal field
         holder_ref.len()
     })
+}
+
+/// One path sample request for `tracks_holder_get_path_properties_values_batch`:
+/// the track to sample and the object's lifetime time (0..1) on it.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct CPathQuery {
+    pub track_key: TrackKeyFFI,
+    pub time: f32,
+}
+
+/// Copy the current property values of `len` tracks, looked up by key, in one call:
+/// `out[i]` receives the values of `keys[i]`. A null or unknown key yields empty values.
+///
+/// Does nothing if `holder`, `keys` or `out` is null.
+///
+/// # Safety
+/// - `holder` must be null or a valid pointer to a `TracksHolder`.
+/// - `keys` must point to `len` readable keys, and `out` to `len` writable `CPropertiesValues`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tracks_holder_get_properties_values_batch(
+    holder: *const TracksHolder,
+    keys: *const TrackKeyFFI,
+    len: usize,
+    out: *mut CPropertiesValues,
+) {
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("tracks_holder_get_properties_values_batch", (), || {
+        let Some(holder) = (unsafe { holder.as_ref() }) else {
+            return;
+        };
+        if keys.is_null() || out.is_null() {
+            return;
+        }
+        let keys = unsafe { std::slice::from_raw_parts(keys, len) };
+        let out = unsafe { std::slice::from_raw_parts_mut(out, len) };
+        for (slot, &key) in out.iter_mut().zip(keys) {
+            *slot = match holder.get_track(key.into()) {
+                Some(track) => CPropertiesValues::from_map(&track.properties),
+                None => CPropertiesValues::default(),
+            };
+        }
+    })
+}
+
+/// Interpolate the path properties of many (track, time) pairs in one call, across any
+/// number of tracks: `out[i]` receives the values of `queries[i].track_key` at
+/// `queries[i].time`. A null or unknown key yields empty values.
+///
+/// Does nothing if any pointer is null.
+///
+/// # Safety
+/// - `holder` must be null or a valid pointer to a `TracksHolder`.
+/// - `ctx` must be null or a valid pointer to a `BaseProviderContext`.
+/// - `queries` must point to `len` readable entries, and `out` to `len` writable `CPathPropertiesValues`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tracks_holder_get_path_properties_values_batch(
+    holder: *const TracksHolder,
+    queries: *const CPathQuery,
+    len: usize,
+    ctx: *const BaseProviderContext,
+    out: *mut CPathPropertiesValues,
+) {
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch(
+        "tracks_holder_get_path_properties_values_batch",
+        (),
+        || {
+            let (Some(holder), Some(ctx)) = (unsafe { holder.as_ref() }, unsafe { ctx.as_ref() })
+            else {
+                return;
+            };
+            if queries.is_null() || out.is_null() {
+                return;
+            }
+            let queries = unsafe { std::slice::from_raw_parts(queries, len) };
+            let out = unsafe { std::slice::from_raw_parts_mut(out, len) };
+            for (slot, query) in out.iter_mut().zip(queries) {
+                *slot = match holder.get_track(query.track_key.into()) {
+                    Some(track) => {
+                        CPathPropertiesValues::from_map(&track.path_properties, query.time, ctx)
+                    }
+                    None => CPathPropertiesValues::default(),
+                };
+            }
+        },
+    )
 }

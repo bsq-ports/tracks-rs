@@ -3,7 +3,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using TracksRs.Interop;
 
-#if NETSTANDARD2_0
+#if NETSTANDARD
 using ArgumentNullException = TracksRs.Compat.ArgumentNullExceptionCompat;
 #endif
 

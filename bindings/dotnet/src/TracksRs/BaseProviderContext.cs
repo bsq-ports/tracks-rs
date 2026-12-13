@@ -2,7 +2,7 @@ using System;
 using TracksRs.Interop;
 using System.Numerics;
 
-#if NETSTANDARD2_0
+#if NETSTANDARD
 using ArgumentNullException = TracksRs.Compat.ArgumentNullExceptionCompat;
 #endif
 

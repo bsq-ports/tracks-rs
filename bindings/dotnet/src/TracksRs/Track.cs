@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using TracksRs.Interop;
 
-#if NETSTANDARD2_0
+#if NETSTANDARD
 using ArgumentNullException = TracksRs.Compat.ArgumentNullExceptionCompat;
 #endif
 
@@ -15,7 +15,7 @@ namespace TracksRs;
 /// caller; tracks returned by <see cref="TracksHolder"/> are borrowed and
 /// become invalid when the holder is mutated or disposed.
 /// </summary>
-public sealed class Track : TracksNativeObject
+public sealed partial class Track : TracksNativeObject
 {
     /// <summary>Create a new track with the given name.</summary>
     public Track(string name = "") : base(Create(name), true)

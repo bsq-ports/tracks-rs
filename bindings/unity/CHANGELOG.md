@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The Unity package now ships the .NET Standard 2.1 build and needs Unity 2021.2 or later. The NuGet package adds a `netstandard2.1` target beside `netstandard2.0` and `net10.0`.
+- Added `TracksHolder.GetValues(keys, results)` and `TracksHolder.GetPathValues(queries, results, context)`: one native call reads the values of many tracks by key, or samples path properties for many (track, time) pairs across tracks (`PathQuery`).
+- Added `TimelineCoroutineManager.AddEvents`, which adds many events in one native call.
+- Added `Span` overloads (netstandard2.1 and .NET 10) for every batch API: `Track.GetPathValues`, `PathPropertiesMap.GetValues`, the point definitions' `InterpolateBatch`, and the new holder and timeline batches. They write into caller buffers and allocate nothing.
+- Added `Easings.TryParse`, which reads Heck easing names such as `easeInOutBack`.
 - Math values use `System.Numerics.Vector3`, `Vector4` and `Quaternion`. `TracksVector3`, `TracksVector4` and `TracksQuaternion` are removed. The new `TracksRs.Unity` assembly adds `ToUnity()`, `ToUnityColor()` and `ToNumerics()` to convert to and from Unity's types.
 - JSON is parsed natively from text. `TracksJsonValue` and the `Parse(TracksJsonValue, ...)` overloads are removed; use the `Parse(string, ...)` overloads.
 - Added `EventData.FromJson` to parse V3 `AnimateTrack` / `AssignPathAnimation` events.

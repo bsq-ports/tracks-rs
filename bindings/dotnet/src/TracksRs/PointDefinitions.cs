@@ -2,7 +2,7 @@ using System;
 using TracksRs.Interop;
 using System.Numerics;
 
-#if NETSTANDARD2_0
+#if NETSTANDARD
 using ArgumentNullException = TracksRs.Compat.ArgumentNullExceptionCompat;
 #endif
 
@@ -159,7 +159,7 @@ public sealed class BasePointDefinition : PointDefinition
 }
 
 /// <summary>A float point definition.</summary>
-public sealed class FloatPointDefinition : PointDefinition
+public sealed partial class FloatPointDefinition : PointDefinition
 {
     private FloatPointDefinition(IntPtr handle) : base(handle) { }
 
@@ -244,7 +244,7 @@ public sealed class FloatPointDefinition : PointDefinition
 }
 
 /// <summary>A Vector3 point definition.</summary>
-public sealed class Vector3PointDefinition : PointDefinition
+public sealed partial class Vector3PointDefinition : PointDefinition
 {
     private Vector3PointDefinition(IntPtr handle) : base(handle) { }
 
@@ -336,7 +336,7 @@ public sealed class Vector3PointDefinition : PointDefinition
 }
 
 /// <summary>A Vector4 point definition.</summary>
-public sealed class Vector4PointDefinition : PointDefinition
+public sealed partial class Vector4PointDefinition : PointDefinition
 {
     private Vector4PointDefinition(IntPtr handle) : base(handle) { }
 
@@ -429,7 +429,7 @@ public sealed class Vector4PointDefinition : PointDefinition
 }
 
 /// <summary>A quaternion point definition.</summary>
-public sealed class QuaternionPointDefinition : PointDefinition
+public sealed partial class QuaternionPointDefinition : PointDefinition
 {
     private QuaternionPointDefinition(IntPtr handle) : base(handle) { }
 
