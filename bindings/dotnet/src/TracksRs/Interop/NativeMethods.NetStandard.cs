@@ -254,6 +254,17 @@ internal static partial class NativeMethods
     internal static extern unsafe void tracks_holder_get_path_properties_values_batch(
         IntPtr holder, NativePathQuery* queries, UIntPtr length, IntPtr context, NativeCPathPropertiesValues* output);
 
+    // Unsafe: `queries` and `output` must each point to `length` elements that stay valid
+    // for the call. The native side reads one, writes the other and keeps neither.
+    [DllImport(LibraryName, CallingConvention = Cdecl, ExactSpelling = true)]
+    internal static extern unsafe void timeline_get_values_batch(
+        IntPtr manager, NativeTimelineQuery* queries, UIntPtr length, IntPtr context, NativeCPropertiesValues* output);
+
+    [DllImport(LibraryName, CallingConvention = Cdecl, ExactSpelling = true)]
+    internal static extern unsafe void timeline_get_path_values_batch(
+        IntPtr manager, NativeTimelineQuery* queries, UIntPtr length, IntPtr context,
+        NativeCPathPropertiesValues* output);
+
     // Unsafe: `events` and `ids` must each point to `length` elements that stay valid
     // for the call. The native side clones each event and keeps no pointer.
     [DllImport(LibraryName, CallingConvention = Cdecl, ExactSpelling = true)]

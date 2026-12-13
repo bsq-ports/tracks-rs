@@ -268,6 +268,33 @@
             Span form of <see cref="M:TracksRs.TimelineCoroutineManager.AddEvents(System.Single,TracksRs.EventData[],TracksRs.EventId[],System.Int32)"/>.
             </summary>
         </member>
+        <member name="M:TracksRs.TimelineCoroutineManager.GetValues(TracksRs.TimelineQuery[],TracksRs.TrackValues[],System.Int32,TracksRs.BaseProviderContext)">
+            <summary>
+            Evaluate the value properties of many (track, song time) pairs in one native call:
+            <paramref name="results"/>[i] receives what <see cref="M:TracksRs.TimelineCoroutineManager.Apply(System.Single,TracksRs.BaseProviderContext,TracksRs.TracksHolder)"/> at
+            <paramref name="queries"/>[i].SongTime would leave in that track's built-in properties.
+            A property that no event targets, or whose active event has no point data, is empty.
+            Nothing is written to any track, so any times can be mixed in one batch.
+            </summary>
+            <remarks>Native code writes straight into <paramref name="results"/>; reuse it and nothing is allocated.</remarks>
+        </member>
+        <member name="M:TracksRs.TimelineCoroutineManager.GetPathValues(TracksRs.TimelineQuery[],TracksRs.TrackPathValues[],System.Int32,TracksRs.BaseProviderContext)">
+            <summary>
+            Sample the path properties of many (track, song time, lifetime) triples in one native call:
+            <paramref name="results"/>[i] receives each path's blend state at
+            <paramref name="queries"/>[i].SongTime, sampled at <paramref name="queries"/>[i].PathTime,
+            as <see cref="M:TracksRs.TimelineCoroutineManager.PathInterpolate(System.Single,TracksRs.TrackKey,TracksRs.EventTarget,System.Single,TracksRs.BaseProviderContext)"/> gives it for one property.
+            </summary>
+            <remarks>Native code writes straight into <paramref name="results"/>; reuse it and nothing is allocated.</remarks>
+        </member>
+        <member name="M:TracksRs.TimelineCoroutineManager.GetValues(System.ReadOnlySpan{TracksRs.TimelineQuery},System.Span{TracksRs.TrackValues},TracksRs.BaseProviderContext)">
+            <summary>Span form of <see cref="M:TracksRs.TimelineCoroutineManager.GetValues(TracksRs.TimelineQuery[],TracksRs.TrackValues[],System.Int32,TracksRs.BaseProviderContext)"/>.</summary>
+            <exception cref="T:System.ArgumentException"><paramref name="results"/> is shorter than <paramref name="queries"/>.</exception>
+        </member>
+        <member name="M:TracksRs.TimelineCoroutineManager.GetPathValues(System.ReadOnlySpan{TracksRs.TimelineQuery},System.Span{TracksRs.TrackPathValues},TracksRs.BaseProviderContext)">
+            <summary>Span form of <see cref="M:TracksRs.TimelineCoroutineManager.GetPathValues(TracksRs.TimelineQuery[],TracksRs.TrackPathValues[],System.Int32,TracksRs.BaseProviderContext)"/>.</summary>
+            <exception cref="T:System.ArgumentException"><paramref name="results"/> is shorter than <paramref name="queries"/>.</exception>
+        </member>
         <member name="T:TracksRs.PathQuery">
             <summary>
             One path sample request for <see cref="M:TracksRs.TracksHolder.GetPathValues(TracksRs.PathQuery[],TracksRs.TrackPathValues[],System.Int32,TracksRs.BaseProviderContext)"/>:
@@ -692,6 +719,9 @@
         <member name="T:TracksRs.Interop.NativePathQuery">
             <summary>Matches the native <c>CPathQuery</c>.</summary>
         </member>
+        <member name="T:TracksRs.Interop.NativeTimelineQuery">
+            <summary>Matches the native <c>CTimelineQuery</c>.</summary>
+        </member>
         <member name="T:TracksRs.FloatInterpolationResult">
             <summary>Result of interpolating a float point definition.</summary>
         </member>
@@ -800,6 +830,12 @@
             A struct over the native layout: reading one costs no allocation, and batch calls
             write straight into an array of these. Each property is converted when read.
             </remarks>
+        </member>
+        <member name="T:TracksRs.TimelineQuery">
+            <summary>
+            One request for the <see cref="T:TracksRs.TimelineCoroutineManager"/> batch queries: a track, the song time
+            to evaluate its events at and, for path queries, the object's lifetime time (0 to 1) on the path.
+            </summary>
         </member>
         <member name="T:TracksRs.GameObjectCallbackRegistration">
             <summary>

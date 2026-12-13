@@ -4,7 +4,8 @@ use crate::animation::tracks_holder::TracksHolder;
 use crate::base_provider_context::BaseProviderContext;
 use crate::ffi::event_data::{CEventType, c_event_type_to_rust};
 use crate::ffi::property::CValueNullable;
-use crate::ffi::track::TrackKeyFFI;
+use crate::animation::track::{PathPropertyHandle, ValuePropertyHandle};
+use crate::ffi::track::{CPathPropertiesValues, CPropertiesValues, TrackKeyFFI};
 
 /// Identifies an event added with `timeline_add_event`.
 #[repr(C)]
@@ -343,6 +344,104 @@ pub unsafe extern "C" fn timeline_path_blend(
                 },
                 None => CPathBlend::default(),
             }
+        }
+    })
+}
+
+/// One request for the timeline batch queries: a track, the song time to evaluate its events at,
+/// and, for path queries, the object's lifetime time on the path.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct CTimelineQuery {
+    pub track_key: TrackKeyFFI,
+    pub song_time: f32,
+    pub path_time: f32,
+}
+
+/// Evaluates the value properties of many (track, song time) pairs in one call: `out[i]` receives
+/// what `timeline_apply` at `queries[i].song_time` would leave in the built-in properties of
+/// `queries[i].track_key`. A property that no event targets, or whose active event has no point
+/// data, is empty. `path_time` is ignored. Named (non built-in) properties are not reported.
+///
+/// Does nothing if a pointer is null.
+///
+/// # Safety
+/// - `manager` must be null or a valid pointer to a `TimelineCoroutineManager`.
+/// - `context` must be null or a valid pointer to a `BaseProviderContext`.
+/// - `queries` must point to `len` readable entries, and `out` to `len` writable `CPropertiesValues`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn timeline_get_values_batch(
+    manager: *const TimelineCoroutineManager,
+    queries: *const CTimelineQuery,
+    len: usize,
+    context: *const BaseProviderContext,
+    out: *mut CPropertiesValues,
+) {
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("timeline_get_values_batch", (), || {
+        let (Some(manager), Some(context)) = (unsafe { manager.as_ref() }, unsafe { context.as_ref() })
+        else {
+            return;
+        };
+        if queries.is_null() || out.is_null() {
+            return;
+        }
+        let queries = unsafe { std::slice::from_raw_parts(queries, len) };
+        let out = unsafe { std::slice::from_raw_parts_mut(out, len) };
+        for (slot, query) in out.iter_mut().zip(queries) {
+            let mut values = CPropertiesValues::default();
+            for (handle, value) in
+                manager.track_values_at(query.song_time.into(), query.track_key.into(), context)
+            {
+                if let ValuePropertyHandle::ById(name) = handle {
+                    values.set(*name, value);
+                }
+            }
+            *slot = values;
+        }
+    })
+}
+
+/// Samples the path properties of many (track, song time, lifetime) triples in one call: `out[i]`
+/// receives the built-in path properties of `queries[i].track_key`, with each path's blend state at
+/// `queries[i].song_time` sampled at `queries[i].path_time`, as `timeline_path_interpolate` would.
+/// A path property that no event targets, or with no active path, is empty.
+///
+/// Does nothing if a pointer is null.
+///
+/// # Safety
+/// - `manager` must be null or a valid pointer to a `TimelineCoroutineManager`.
+/// - `context` must be null or a valid pointer to a `BaseProviderContext`.
+/// - `queries` must point to `len` readable entries, and `out` to `len` writable `CPathPropertiesValues`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn timeline_get_path_values_batch(
+    manager: *const TimelineCoroutineManager,
+    queries: *const CTimelineQuery,
+    len: usize,
+    context: *const BaseProviderContext,
+    out: *mut CPathPropertiesValues,
+) {
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("timeline_get_path_values_batch", (), || {
+        let (Some(manager), Some(context)) = (unsafe { manager.as_ref() }, unsafe { context.as_ref() })
+        else {
+            return;
+        };
+        if queries.is_null() || out.is_null() {
+            return;
+        }
+        let queries = unsafe { std::slice::from_raw_parts(queries, len) };
+        let out = unsafe { std::slice::from_raw_parts_mut(out, len) };
+        for (slot, query) in out.iter_mut().zip(queries) {
+            let mut values = CPathPropertiesValues::default();
+            for (handle, snapshot) in
+                manager.track_paths_at(query.song_time.into(), query.track_key.into())
+            {
+                if let PathPropertyHandle::ById(name) = handle {
+                    values.set(*name, snapshot.interpolate(query.path_time, context));
+                }
+            }
+            *slot = values;
         }
     })
 }

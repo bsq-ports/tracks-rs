@@ -40,6 +40,7 @@ internal static class Program
         Run("timeline adds events in bulk", TimelineAddEventsTest);
         Run("span batch overloads", SpanBatchTest);
         Run("easing names parse", EasingParseTest);
+        Run("timeline batches at any times", TimelineBatchTest);
 
         if (_failures == 0)
         {
@@ -89,6 +90,61 @@ internal static class Program
         Check(paths[2].OffsetPosition == null && paths[2].Dissolve == null, "null key yields empty path values");
 
         CheckThrows<ArgumentOutOfRangeException>(() => holder.GetValues(keys, new TrackValues[1], 3), "short results rejected");
+    }
+
+    private static void TimelineBatchTest()
+    {
+        using var context = new BaseProviderContext();
+        using var holder = new TracksHolder();
+        var move = holder.AddTrack(new Track("move"));
+        var idle = holder.AddTrack(new Track("idle"));
+
+        using var position = BasePointDefinition.Parse("[[0, 0, 0, 0], [0, 10, 0, 1]]", TracksValueType.Vector3, context);
+        using var fade = BasePointDefinition.Parse("[[1, 0], [0, 1]]", TracksValueType.Float, context);
+        using var path = BasePointDefinition.Parse("[[0, 0, 0, 0], [4, 0, 0, 1]]", TracksValueType.Vector3, context);
+        using var timeline = new TimelineCoroutineManager();
+        using (var e = EventData.AnimateTrack(2f, Easing.EaseLinear, 0, 1f, PropertyNames.Position, position, move))
+            timeline.AddEvent(60f, e);
+        using (var e = EventData.AnimateTrack(4f, Easing.EaseLinear, 0, 0f, PropertyNames.Dissolve, fade, move))
+            timeline.AddEvent(60f, e);
+        using (var e = EventData.AssignPathAnimation(0f, Easing.EaseLinear, 0, 1f, PropertyNames.OffsetPosition, path, move))
+            timeline.AddEvent(60f, e);
+
+        var queries = new[]
+        {
+            new TimelineQuery(move, 0.5f, 0.5f), new TimelineQuery(move, 2f, 0.25f), new TimelineQuery(move, 9f, 1f),
+            new TimelineQuery(idle, 2f, 0.5f), new TimelineQuery(TrackKey.Null, 2f, 0.5f)
+        };
+        var values = new TrackValues[queries.Length];
+        var paths = new TrackPathValues[queries.Length];
+        timeline.GetValues(queries, values, queries.Length, context);
+        timeline.GetPathValues(queries, paths, queries.Length, context);
+
+        var positionTarget = EventTarget.ByProperty(TracksEventKind.AnimateTrack, PropertyNames.Position);
+        var dissolveTarget = EventTarget.ByProperty(TracksEventKind.AnimateTrack, PropertyNames.Dissolve);
+        var pathTarget = EventTarget.ByProperty(TracksEventKind.AssignPathAnimation, PropertyNames.OffsetPosition);
+        for (var i = 0; i < queries.Length; i++)
+        {
+            var q = queries[i];
+            var expectedPosition = timeline.ValueAt(q.SongTime, q.TrackKey, positionTarget, context)?.AsVector3();
+            var expectedDissolve = timeline.ValueAt(q.SongTime, q.TrackKey, dissolveTarget, context)?.AsFloat();
+            var expectedPath = timeline.PathInterpolate(q.SongTime, q.TrackKey, pathTarget, q.PathTime, context)?.AsVector3();
+            Check(values[i].Position == expectedPosition, $"query {i}: position {values[i].Position} vs {expectedPosition}");
+            Check(values[i].Dissolve == expectedDissolve, $"query {i}: dissolve {values[i].Dissolve} vs {expectedDissolve}");
+            Check(paths[i].OffsetPosition == expectedPath, $"query {i}: path {paths[i].OffsetPosition} vs {expectedPath}");
+        }
+
+        Check(values[0].Position == null, "before the first event there is no position");
+        Check(values[1].Position is { } p && Math.Abs(p.Y - 5f) < 1e-5f, $"mid-event position is {values[1].Position}");
+        Check(values[2].Dissolve is { } d && Math.Abs(d) < 1e-5f, $"held dissolve is {values[2].Dissolve}");
+        Check(values[3].Position == null && paths[3].OffsetPosition == null, "a track without events is empty");
+        Check(values[4].Position == null && paths[4].OffsetPosition == null, "a null key is empty");
+
+        Span<TrackValues> spanValues = stackalloc TrackValues[queries.Length];
+        timeline.GetValues(queries, spanValues, context);
+        Check(spanValues[1].Position == values[1].Position, "span overload matches the array overload");
+        CheckThrows<ArgumentOutOfRangeException>(() => timeline.GetValues(queries, new TrackValues[1], 3, context),
+            "short results rejected");
     }
 
     private static void TimelineAddEventsTest()

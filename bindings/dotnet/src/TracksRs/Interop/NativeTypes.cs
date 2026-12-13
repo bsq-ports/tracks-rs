@@ -202,6 +202,15 @@ internal struct NativePathQuery
     public float Time;
 }
 
+/// <summary>Matches the native <c>CTimelineQuery</c>.</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal struct NativeTimelineQuery
+{
+    public NativeTrackKey TrackKey;
+    public float SongTime;
+    public float PathTime;
+}
+
 [StructLayout(LayoutKind.Sequential)]
 internal struct NativeCEventId
 {

@@ -639,6 +639,52 @@ impl CPropertiesValues {
     }
 }
 
+impl CPropertiesValues {
+    /// Writes `value` into the field of the built-in property `name`. Other names are ignored.
+    pub(crate) fn set(&mut self, name: PropertyNames, value: Option<crate::base_value::BaseValue>) {
+        match name {
+            PropertyNames::Position => self.position = value.into(),
+            PropertyNames::OffsetPosition => self.offset_position = value.into(),
+            PropertyNames::Rotation => self.rotation = value.into(),
+            PropertyNames::OffsetRotation => self.offset_rotation = value.into(),
+            PropertyNames::Scale => self.scale = value.into(),
+            PropertyNames::LocalRotation => self.local_rotation = value.into(),
+            PropertyNames::LocalPosition => self.local_position = value.into(),
+            PropertyNames::Dissolve => self.dissolve = value.into(),
+            PropertyNames::DissolveArrow => self.dissolve_arrow = value.into(),
+            PropertyNames::Time => self.time = value.into(),
+            PropertyNames::Cuttable => self.cuttable = value.into(),
+            PropertyNames::Color => self.color = value.into(),
+            PropertyNames::Attentuation => self.attentuation = value.into(),
+            PropertyNames::FogOffset => self.fog_offset = value.into(),
+            PropertyNames::HeightFogStartY => self.height_fog_start_y = value.into(),
+            PropertyNames::HeightFogHeight => self.height_fog_height = value.into(),
+            PropertyNames::DefinitePosition | PropertyNames::UnknownPropertyName => {}
+        }
+    }
+}
+
+impl CPathPropertiesValues {
+    /// Writes `value` into the field of the built-in path property `name`. Other names are ignored.
+    pub(crate) fn set(&mut self, name: PropertyNames, value: Option<crate::base_value::BaseValue>) {
+        match name {
+            PropertyNames::Position => self.position = value.into(),
+            PropertyNames::OffsetPosition => self.offset_position = value.into(),
+            PropertyNames::Rotation => self.rotation = value.into(),
+            PropertyNames::OffsetRotation => self.offset_rotation = value.into(),
+            PropertyNames::Scale => self.scale = value.into(),
+            PropertyNames::LocalRotation => self.local_rotation = value.into(),
+            PropertyNames::LocalPosition => self.local_position = value.into(),
+            PropertyNames::DefinitePosition => self.definite_position = value.into(),
+            PropertyNames::Dissolve => self.dissolve = value.into(),
+            PropertyNames::DissolveArrow => self.dissolve_arrow = value.into(),
+            PropertyNames::Cuttable => self.cuttable = value.into(),
+            PropertyNames::Color => self.color = value.into(),
+            _ => {}
+        }
+    }
+}
+
 impl CPathPropertiesValues {
     pub(crate) fn from_map(map: &PathPropertiesMap, time: f32, ctx: &BaseProviderContext) -> Self {
         CPathPropertiesValues {

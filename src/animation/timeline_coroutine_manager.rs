@@ -391,6 +391,37 @@ impl TimelineCoroutineManager {
             .map(|timeline| timeline.path_at(song_time))
     }
 
+    /// Every animated value property of `track_key` at `song_time`, with the value [`Self::apply`]
+    /// would write (`None` if no event is active or the active event has no point data).
+    /// Properties that no event targets are not listed.
+    pub fn track_values_at<'a>(
+        &'a self,
+        song_time: SongTime,
+        track_key: TrackKey,
+        context: &'a BaseProviderContext,
+    ) -> impl Iterator<Item = (&'a ValuePropertyHandle, Option<BaseValue>)> + 'a {
+        self.tracks.get(&track_key).into_iter().flat_map(move |timelines| {
+            timelines
+                .properties
+                .iter()
+                .map(move |(handle, timeline)| (handle, timeline.value_at(song_time, context)))
+        })
+    }
+
+    /// Every path property of `track_key` that an event targets, with its state at `song_time`.
+    pub fn track_paths_at(
+        &self,
+        song_time: SongTime,
+        track_key: TrackKey,
+    ) -> impl Iterator<Item = (&PathPropertyHandle, PathSnapshot<'_>)> + '_ {
+        self.tracks.get(&track_key).into_iter().flat_map(move |timelines| {
+            timelines
+                .path_properties
+                .iter()
+                .map(move |(handle, timeline)| (handle, timeline.path_at(song_time)))
+        })
+    }
+
     /// Writes the snapshot at `song_time` into every property that has events.
     /// Can be called with any time, in any order.
     pub fn apply(
@@ -659,6 +690,40 @@ mod tests {
                 t,
             );
         }
+    }
+
+    /// The whole-track queries behind the batch FFI give the same answers as the per-property ones.
+    #[test]
+    fn track_queries_match_property_queries() {
+        let ctx = BaseProviderContext::new();
+        let (_, a, b) = holder_with_tracks();
+        let replay = TimelineCoroutineManager::from_events(60.0, scenario(a, b));
+
+        for i in 0..90 {
+            let t = SongTime::new(i as f64 * 0.05);
+            for key in [a, b] {
+                let mut seen = 0;
+                for (handle, value) in replay.track_values_at(t, key, &ctx) {
+                    assert_close(value, replay.value_at(t, key, handle, &ctx), "value", t);
+                    seen += 1;
+                }
+                let expected = if key == a { 2 } else { 1 };
+                assert_eq!(seen, expected, "value properties of {key:?} at {t}");
+
+                for (handle, snapshot) in replay.track_paths_at(t, key) {
+                    for path_time in [0.0, 0.3, 1.0] {
+                        let direct = replay
+                            .path_at(t, key, handle)
+                            .and_then(|s| s.interpolate(path_time, &ctx));
+                        assert_close(snapshot.interpolate(path_time, &ctx), direct, "path", t);
+                    }
+                }
+            }
+        }
+
+        let unknown = TrackKey::default();
+        assert_eq!(replay.track_values_at(SongTime::new(1.0), unknown, &ctx).count(), 0);
+        assert_eq!(replay.track_paths_at(SongTime::new(1.0), unknown).count(), 0);
     }
 
     #[test]

@@ -402,43 +402,15 @@ typedef struct CPathBlend {
   float interpolate_time;
 } CPathBlend;
 
-typedef struct GameObject {
-  const void *ptr;
-} GameObject;
-
-typedef struct CPropertiesMap {
-  struct ValueProperty *position;
-  struct ValueProperty *offset_position;
-  struct ValueProperty *rotation;
-  struct ValueProperty *offset_rotation;
-  struct ValueProperty *scale;
-  struct ValueProperty *local_rotation;
-  struct ValueProperty *local_position;
-  struct ValueProperty *dissolve;
-  struct ValueProperty *dissolve_arrow;
-  struct ValueProperty *time;
-  struct ValueProperty *cuttable;
-  struct ValueProperty *color;
-  struct ValueProperty *attentuation;
-  struct ValueProperty *fog_offset;
-  struct ValueProperty *height_fog_start_y;
-  struct ValueProperty *height_fog_height;
-} CPropertiesMap;
-
-typedef struct CPathPropertiesMap {
-  PathProperty *position;
-  PathProperty *offset_position;
-  PathProperty *rotation;
-  PathProperty *offset_rotation;
-  PathProperty *scale;
-  PathProperty *local_rotation;
-  PathProperty *local_position;
-  PathProperty *definite_position;
-  PathProperty *dissolve;
-  PathProperty *dissolve_arrow;
-  PathProperty *cuttable;
-  PathProperty *color;
-} CPathPropertiesMap;
+/**
+ * One request for the timeline batch queries: a track, the song time to evaluate its events at,
+ * and, for path queries, the object's lifetime time on the path.
+ */
+typedef struct CTimelineQuery {
+  struct TrackKeyFFI track_key;
+  float song_time;
+  float path_time;
+} CTimelineQuery;
 
 typedef struct Vec3Option {
   struct WrapVec3 value;
@@ -493,6 +465,44 @@ typedef struct CPathPropertiesValues {
   struct FloatOption cuttable;
   struct Vec4Option color;
 } CPathPropertiesValues;
+
+typedef struct GameObject {
+  const void *ptr;
+} GameObject;
+
+typedef struct CPropertiesMap {
+  struct ValueProperty *position;
+  struct ValueProperty *offset_position;
+  struct ValueProperty *rotation;
+  struct ValueProperty *offset_rotation;
+  struct ValueProperty *scale;
+  struct ValueProperty *local_rotation;
+  struct ValueProperty *local_position;
+  struct ValueProperty *dissolve;
+  struct ValueProperty *dissolve_arrow;
+  struct ValueProperty *time;
+  struct ValueProperty *cuttable;
+  struct ValueProperty *color;
+  struct ValueProperty *attentuation;
+  struct ValueProperty *fog_offset;
+  struct ValueProperty *height_fog_start_y;
+  struct ValueProperty *height_fog_height;
+} CPropertiesMap;
+
+typedef struct CPathPropertiesMap {
+  PathProperty *position;
+  PathProperty *offset_position;
+  PathProperty *rotation;
+  PathProperty *offset_rotation;
+  PathProperty *scale;
+  PathProperty *local_rotation;
+  PathProperty *local_position;
+  PathProperty *definite_position;
+  PathProperty *dissolve;
+  PathProperty *dissolve_arrow;
+  PathProperty *cuttable;
+  PathProperty *color;
+} CPathPropertiesMap;
 
 typedef void (*CGameObjectCallback)(struct GameObject, bool, void*);
 
@@ -1308,6 +1318,44 @@ struct CPathBlend timeline_path_blend(const struct TimelineCoroutineManager *man
                                       float song_time,
                                       struct TrackKeyFFI track_key,
                                       const struct CEventType *property);
+
+/**
+ * Evaluates the value properties of many (track, song time) pairs in one call: `out[i]` receives
+ * what `timeline_apply` at `queries[i].song_time` would leave in the built-in properties of
+ * `queries[i].track_key`. A property that no event targets, or whose active event has no point
+ * data, is empty. `path_time` is ignored. Named (non built-in) properties are not reported.
+ *
+ * Does nothing if a pointer is null.
+ *
+ * # Safety
+ * - `manager` must be null or a valid pointer to a `TimelineCoroutineManager`.
+ * - `context` must be null or a valid pointer to a `BaseProviderContext`.
+ * - `queries` must point to `len` readable entries, and `out` to `len` writable `CPropertiesValues`.
+ */
+void timeline_get_values_batch(const struct TimelineCoroutineManager *manager,
+                               const struct CTimelineQuery *queries,
+                               uintptr_t len,
+                               const struct BaseProviderContext *context,
+                               struct CPropertiesValues *out);
+
+/**
+ * Samples the path properties of many (track, song time, lifetime) triples in one call: `out[i]`
+ * receives the built-in path properties of `queries[i].track_key`, with each path's blend state at
+ * `queries[i].song_time` sampled at `queries[i].path_time`, as `timeline_path_interpolate` would.
+ * A path property that no event targets, or with no active path, is empty.
+ *
+ * Does nothing if a pointer is null.
+ *
+ * # Safety
+ * - `manager` must be null or a valid pointer to a `TimelineCoroutineManager`.
+ * - `context` must be null or a valid pointer to a `BaseProviderContext`.
+ * - `queries` must point to `len` readable entries, and `out` to `len` writable `CPathPropertiesValues`.
+ */
+void timeline_get_path_values_batch(const struct TimelineCoroutineManager *manager,
+                                    const struct CTimelineQuery *queries,
+                                    uintptr_t len,
+                                    const struct BaseProviderContext *context,
+                                    struct CPathPropertiesValues *out);
 
 /**
  * Create a new `Track` and return a raw pointer to it.
