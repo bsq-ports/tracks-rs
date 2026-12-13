@@ -41,6 +41,7 @@ internal static class Program
         Run("span batch overloads", SpanBatchTest);
         Run("easing names parse", EasingParseTest);
         Run("timeline batches at any times", TimelineBatchTest);
+        Run("point definitions interpolate in one batch", PointDefinitionBatchTest);
 
         if (_failures == 0)
         {
@@ -90,6 +91,36 @@ internal static class Program
         Check(paths[2].OffsetPosition == null && paths[2].Dissolve == null, "null key yields empty path values");
 
         CheckThrows<ArgumentOutOfRangeException>(() => holder.GetValues(keys, new TrackValues[1], 3), "short results rejected");
+    }
+
+    private static void PointDefinitionBatchTest()
+    {
+        using var context = new BaseProviderContext();
+        using var fade = BasePointDefinition.Parse("[[0, 0], [10, 1]]", TracksValueType.Float, context);
+        using var move = BasePointDefinition.Parse("[[0, 0, 0, 0], [0, 4, 0, 1]]", TracksValueType.Vector3, context);
+        var definitions = new BasePointDefinition?[] { fade, move, null, fade };
+        var times = new[] { 0.5f, 0.25f, 0.5f, 2f };
+        var results = new TracksValue[4];
+        var isLast = new bool[4];
+        BasePointDefinition.InterpolateBatch(definitions, times, results, isLast, 4, context);
+
+        for (var i = 0; i < definitions.Length; i++)
+        {
+            if (definitions[i] is not { } definition)
+                continue;
+            var expected = definition.Interpolate(times[i], context, out var expectedLast);
+            Check(results[i].Equals(expected) && isLast[i] == expectedLast,
+                $"entry {i}: {results[i]} / {isLast[i]} vs {expected} / {expectedLast}");
+        }
+
+        Check(Math.Abs(results[0].AsFloat() - 5f) < 1e-5f, $"fade at 0.5 is {results[0]}");
+        Check(isLast[3] && !isLast[0], "only the sample past the last point is last");
+        Check(results[2].Equals(default(TracksValue)) && !isLast[2], "a null definition yields default");
+
+        Span<TracksValue> spanResults = stackalloc TracksValue[4];
+        Span<bool> spanLast = stackalloc bool[4];
+        BasePointDefinition.InterpolateBatch(definitions, times, spanResults, spanLast, context);
+        Check(spanResults[1].Equals(results[1]), "span overload matches the array overload");
     }
 
     private static void TimelineBatchTest()

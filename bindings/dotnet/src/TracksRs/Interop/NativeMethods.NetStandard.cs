@@ -91,6 +91,10 @@ internal static partial class NativeMethods
     internal static extern void base_point_definition_free(IntPtr pointDefinition);
 
     [DllImport(LibraryName, CallingConvention = Cdecl, ExactSpelling = true)]
+    internal static extern unsafe void tracks_interpolate_base_point_definitions_batch(
+        IntPtr* definitions, float* times, UIntPtr length, IntPtr context, NativeWrapBaseValue* output, byte* isLast);
+
+    [DllImport(LibraryName, CallingConvention = Cdecl, ExactSpelling = true)]
     internal static extern NativeWrapBaseValue tracks_interpolate_base_point_definition(
         IntPtr pointDefinition, float time, out byte isLast, IntPtr context);
 

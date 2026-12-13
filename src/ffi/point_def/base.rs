@@ -97,6 +97,53 @@ pub unsafe extern "C" fn tracks_interpolate_base_point_definition(
     )
 }
 
+/// Interpolate many point definitions, each at its own time, in one call: `out[i]` and
+/// `is_last_out[i]` receive what `tracks_interpolate_base_point_definition` gives for
+/// `definitions[i]` at `times[i]`. A null definition yields a zeroed value and `false`.
+///
+/// Does nothing if a pointer is null.
+///
+/// # Safety
+/// - `definitions` must point to `len` entries, each null or a valid pointer to a `BasePointDefinition`.
+/// - `times` must point to `len` readable floats; `out` and `is_last_out` to `len` writable entries.
+/// - `context` must be a valid pointer to a `BaseProviderContext`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tracks_interpolate_base_point_definitions_batch(
+    definitions: *const *const base_point_definition::BasePointDefinition,
+    times: *const f32,
+    len: usize,
+    context: *const BaseProviderContext,
+    out: *mut WrapBaseValue,
+    is_last_out: *mut bool,
+) {
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("tracks_interpolate_base_point_definitions_batch", (), || {
+        let Some(context) = (unsafe { context.as_ref() }) else {
+            return;
+        };
+        if definitions.is_null() || times.is_null() || out.is_null() || is_last_out.is_null() {
+            return;
+        }
+        let definitions = unsafe { std::slice::from_raw_parts(definitions, len) };
+        let times = unsafe { std::slice::from_raw_parts(times, len) };
+        let out = unsafe { std::slice::from_raw_parts_mut(out, len) };
+        let is_last_out = unsafe { std::slice::from_raw_parts_mut(is_last_out, len) };
+        for i in 0..len {
+            match unsafe { definitions[i].as_ref() } {
+                Some(definition) => {
+                    let (value, is_last) = definition.interpolate(times[i], context);
+                    out[i] = WrapBaseValue::from(value);
+                    is_last_out[i] = is_last;
+                }
+                None => {
+                    out[i] = unsafe { std::mem::zeroed() };
+                    is_last_out[i] = false;
+                }
+            }
+        }
+    })
+}
+
 /// Return number of points in the point definition.
 ///
 /// # Safety

@@ -722,6 +722,25 @@
         <member name="T:TracksRs.Interop.NativeTimelineQuery">
             <summary>Matches the native <c>CTimelineQuery</c>.</summary>
         </member>
+        <member name="T:TracksRs.BasePointDefinition">
+            <summary>A type-erased point definition that can be stored in a path property.</summary>
+        </member>
+        <member name="M:TracksRs.BasePointDefinition.InterpolateBatch(TracksRs.BasePointDefinition[],System.Single[],TracksRs.TracksValue[],System.Boolean[],System.Int32,TracksRs.BaseProviderContext)">
+            <summary>
+            Interpolate many point definitions, each at its own time, in one native call:
+            <paramref name="results"/>[i] and <paramref name="isLast"/>[i] receive what
+            <see cref="M:TracksRs.BasePointDefinition.Interpolate(System.Single,TracksRs.BaseProviderContext,System.Boolean@)"/> gives for
+            <paramref name="definitions"/>[i] at <paramref name="times"/>[i], for i below
+            <paramref name="count"/>. A null definition yields <c>default</c> and false.
+            </summary>
+        </member>
+        <member name="M:TracksRs.BasePointDefinition.InterpolateBatch(System.ReadOnlySpan{TracksRs.BasePointDefinition},System.ReadOnlySpan{System.Single},System.Span{TracksRs.TracksValue},System.Span{System.Boolean},TracksRs.BaseProviderContext)">
+            <summary>Span form of <see cref="M:TracksRs.BasePointDefinition.InterpolateBatch(TracksRs.BasePointDefinition[],System.Single[],TracksRs.TracksValue[],System.Boolean[],System.Int32,TracksRs.BaseProviderContext)"/>.</summary>
+            <exception cref="T:System.ArgumentException">A span is shorter than <paramref name="definitions"/>.</exception>
+        </member>
+        <member name="M:TracksRs.BasePointDefinition.Parse(System.String,TracksRs.TracksValueType,TracksRs.BaseProviderContext)">
+            <summary>Parse a point definition from JSON text.</summary>
+        </member>
         <member name="T:TracksRs.FloatInterpolationResult">
             <summary>Result of interpolating a float point definition.</summary>
         </member>
@@ -755,12 +774,6 @@
         </member>
         <member name="M:TracksRs.PointDefinition.Interpolate(System.Single,TracksRs.BaseProviderContext)">
             <summary>Interpolate at <paramref name="time"/>.</summary>
-        </member>
-        <member name="T:TracksRs.BasePointDefinition">
-            <summary>A type-erased point definition that can be stored in a path property.</summary>
-        </member>
-        <member name="M:TracksRs.BasePointDefinition.Parse(System.String,TracksRs.TracksValueType,TracksRs.BaseProviderContext)">
-            <summary>Parse a point definition from JSON text.</summary>
         </member>
         <member name="T:TracksRs.ValueProperty">
             <summary>

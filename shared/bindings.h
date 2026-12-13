@@ -828,6 +828,25 @@ struct WrapBaseValue tracks_interpolate_base_point_definition(const struct BaseP
                                                               struct BaseProviderContext *context);
 
 /**
+ * Interpolate many point definitions, each at its own time, in one call: `out[i]` and
+ * `is_last_out[i]` receive what `tracks_interpolate_base_point_definition` gives for
+ * `definitions[i]` at `times[i]`. A null definition yields a zeroed value and `false`.
+ *
+ * Does nothing if a pointer is null.
+ *
+ * # Safety
+ * - `definitions` must point to `len` entries, each null or a valid pointer to a `BasePointDefinition`.
+ * - `times` must point to `len` readable floats; `out` and `is_last_out` to `len` writable entries.
+ * - `context` must be a valid pointer to a `BaseProviderContext`.
+ */
+void tracks_interpolate_base_point_definitions_batch(const struct BasePointDefinition *const *definitions,
+                                                     const float *times,
+                                                     uintptr_t len,
+                                                     const struct BaseProviderContext *context,
+                                                     struct WrapBaseValue *out,
+                                                     bool *is_last_out);
+
+/**
  * Return number of points in the point definition.
  *
  * # Safety

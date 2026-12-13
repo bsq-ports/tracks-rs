@@ -193,6 +193,11 @@ internal static partial class NativeMethods
 
     [LibraryImport(LibraryName)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static unsafe partial void tracks_interpolate_base_point_definitions_batch(
+        IntPtr* definitions, float* times, UIntPtr length, IntPtr context, NativeWrapBaseValue* output, byte* isLast);
+
+    [LibraryImport(LibraryName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial NativeWrapBaseValue tracks_interpolate_base_point_definition(
         IntPtr pointDefinition, float time, out byte isLast, IntPtr context);
 

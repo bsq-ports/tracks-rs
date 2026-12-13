@@ -77,7 +77,7 @@ public abstract class PointDefinition : TracksNativeObject
 }
 
 /// <summary>A type-erased point definition that can be stored in a path property.</summary>
-public sealed class BasePointDefinition : PointDefinition
+public sealed partial class BasePointDefinition : PointDefinition
 {
     private readonly TracksValueType _valueType;
 
