@@ -26,11 +26,10 @@ pub unsafe extern "C" fn tracks_make_quat_point_definition(
     context: *mut BaseProviderContext,
 ) -> *const QuaternionPointDefinition {
     let value = unsafe { json::convert_json_value_to_serde(json) };
-    let point_definition = Box::new(QuaternionPointDefinition::parse(value, unsafe {
-        &mut *context
-    }));
-
-    (Box::leak(point_definition)) as _
+    match QuaternionPointDefinition::try_parse(value, unsafe { &mut *context }) {
+        Ok(definition) => Box::into_raw(Box::new(definition)),
+        Err(_) => std::ptr::null(),
+    }
 }
 
 /// Interpolate a Quaternion point definition at `time`.

@@ -24,11 +24,10 @@ pub unsafe extern "C" fn tracks_make_vector4_point_definition(
     context: *mut BaseProviderContext,
 ) -> *const Vector4PointDefinition {
     let value = unsafe { json::convert_json_value_to_serde(json) };
-    let point_definition = Box::new(Vector4PointDefinition::parse(value, unsafe {
-        &mut *context
-    }));
-
-    (Box::leak(point_definition)) as _
+    match Vector4PointDefinition::try_parse(value, unsafe { &mut *context }) {
+        Ok(definition) => Box::into_raw(Box::new(definition)),
+        Err(_) => std::ptr::null(),
+    }
 }
 
 /// Interpolate a Vector4 point definition at `time`.

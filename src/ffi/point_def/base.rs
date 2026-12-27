@@ -30,19 +30,26 @@ pub unsafe extern "C" fn tracks_make_base_point_definition(
     let value = unsafe { json::convert_json_value_to_serde(json) };
     let context = unsafe { &mut *context };
 
-    let point_definition: base_point_definition::BasePointDefinition = match ty {
-        WrapBaseValueType::Vec3 => Vector3PointDefinition::parse(value, context).into(),
-        WrapBaseValueType::Quat => QuaternionPointDefinition::parse(value, context).into(),
-        WrapBaseValueType::Vec4 => BasicPointDefinition::<Vec4>::parse(value, context).into(),
-        WrapBaseValueType::Float => BasicPointDefinition::<f32>::parse(value, context).into(),
-        WrapBaseValueType::Unknown => {
-            panic!("Cannot create BasePointDefinition with Unknown type");
+    let parsed = match ty {
+        WrapBaseValueType::Vec3 => {
+            Vector3PointDefinition::try_parse(value, context).map(Into::into)
         }
+        WrapBaseValueType::Quat => {
+            QuaternionPointDefinition::try_parse(value, context).map(Into::into)
+        }
+        WrapBaseValueType::Vec4 => {
+            BasicPointDefinition::<Vec4>::try_parse(value, context).map(Into::into)
+        }
+        WrapBaseValueType::Float => {
+            BasicPointDefinition::<f32>::try_parse(value, context).map(Into::into)
+        }
+        WrapBaseValueType::Unknown => return std::ptr::null_mut(),
     };
 
-    let point_definition = Box::new(point_definition);
-
-    (Box::leak(point_definition)) as _
+    match parsed {
+        Ok(definition) => Box::into_raw(Box::new(definition)),
+        Err(_) => std::ptr::null_mut(),
+    }
 }
 
 /// BASE POINT DEFINITION FREE
@@ -119,4 +126,47 @@ pub unsafe extern "C" fn tracks_base_point_definition_get_type(
 ) -> WrapBaseValueType {
     let point_definition = unsafe { &*point_definition };
     point_definition.get_type()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ffi::json::{JsonArray, JsonValueData, JsonValueType, tracks_create_json_number};
+
+    fn array(values: &JsonArray) -> FFIJsonValue {
+        FFIJsonValue {
+            value_type: JsonValueType::Array,
+            data: JsonValueData { array: values },
+        }
+    }
+
+    #[test]
+    fn rejects_the_entire_curve_but_accepts_valid_points() {
+        let mut context = BaseProviderContext::new();
+        unsafe {
+            let values = [
+                tracks_create_json_number(1.0),
+                tracks_create_json_number(0.0),
+            ];
+            let point = JsonArray {
+                elements: values.as_ptr(),
+                length: values.len(),
+            };
+            let missing = FFIJsonValue {
+                value_type: JsonValueType::Null,
+                data: JsonValueData { number_value: 0.0 },
+            };
+            let frames = [array(&point), missing, array(&point)];
+            let mut curve = JsonArray {
+                elements: frames.as_ptr(),
+                length: frames.len(),
+            };
+            let ty = WrapBaseValueType::Float;
+            assert!(tracks_make_base_point_definition(&array(&curve), ty, &mut context).is_null());
+            curve.length = 1;
+            let valid = tracks_make_base_point_definition(&array(&curve), ty, &mut context);
+            assert!(!valid.is_null());
+            base_point_definition_free(valid);
+        }
+    }
 }

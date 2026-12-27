@@ -128,35 +128,39 @@ where
     /// - A single point shorthand: `[v0, v1, ..., time]` (top-level array that is not an array-of-arrays)
     /// - A single-point-without-time shorthand: `[v0, v1, ...]` — this will be treated as time `0`.
     ///
-    /// This method normalizes the input into an array-of-points form and then groups values/modifiers/flags
-    /// for each point. It is defensive: non-array input or empty arrays return `Self::default()`.
+    /// Returns an empty definition on invalid input. Event readers should use
+    /// [`Self::try_parse`] so they can discard the entire event on failure.
     #[cfg(feature = "json")]
     fn parse(value: JsonValue, context: &mut BaseProviderContext) -> Self
     where
         Self: Sized,
     {
-        // Single-point shorthand (e.g. `[v0, v1, ...]`) — wrap as an array-of-points
-        let root: JsonValue = match value.as_array().unwrap()[0] {
-            JsonValue::Array(_) => value,
-            _ => {
-                let mut cloned: Vec<JsonValue> = value.as_array().unwrap().clone();
-                // append a time value of 0 so [x] becomes [[x, 0]]
-                cloned.push(json!(0));
-                json!([cloned])
-            }
+        Self::try_parse(value, context).unwrap_or_default()
+    }
+
+    /// Reject missing keyframes before building points or registering providers.
+    #[cfg(feature = "json")]
+    fn try_parse(value: JsonValue, context: &mut BaseProviderContext) -> Result<Self, String>
+    where
+        Self: Sized,
+    {
+        let JsonValue::Array(mut array) = value else {
+            return Err("point definition must be an array".to_owned());
         };
-
-        // If the root is not an array at this point, return default.
-        let Some(array) = root.as_array() else {
-            return Self::default();
+        let Some(first) = array.first() else {
+            return Err("point definition cannot be an empty array".to_owned());
         };
+        if let Some(index) = array.iter().position(JsonValue::is_null) {
+            return Err(format!("null keyframe at index {index}"));
+        }
+        if !first.is_array() {
+            // A flat value is a single point at time zero.
+            array.push(json!(0));
+            array = vec![JsonValue::Array(array)];
+        }
 
-        let mut points: Vec<Self::PointData> = vec![];
-        for raw_point in array {
-            if raw_point.is_null() {
-                continue;
-            }
-
+        let mut points: Vec<Self::PointData> = Vec::new();
+        for raw_point in &array {
             let mut easing = Functions::EaseLinear;
             let mut modifiers: Option<Vec<Self::Modifier>> = None;
             let mut flags: Option<Vec<String>> = None;
@@ -215,7 +219,7 @@ where
             points.push(point_data);
         }
 
-        Self::new(points)
+        Ok(Self::new(points))
     }
 
     /// Interpolates every time in `times` into the matching slot of `out`, for sampling many objects at once.
