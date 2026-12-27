@@ -323,19 +323,15 @@ mod json {
             ty: WrapBaseValueType,
             context: &mut BaseProviderContext,
         ) -> Result<Self, String> {
-            if value.as_array().is_none_or(Vec::is_empty) {
-                return Err("point definition cannot be an empty array".to_owned());
-            }
-
             Ok(match ty {
                 WrapBaseValueType::Float => {
-                    BasicPointDefinition::<f32>::parse(value, context).into()
+                    BasicPointDefinition::<f32>::try_parse(value, context)?.into()
                 }
-                WrapBaseValueType::Vec3 => Vector3PointDefinition::parse(value, context).into(),
+                WrapBaseValueType::Vec3 => Vector3PointDefinition::try_parse(value, context)?.into(),
                 WrapBaseValueType::Vec4 => {
-                    BasicPointDefinition::<glam::Vec4>::parse(value, context).into()
+                    BasicPointDefinition::<glam::Vec4>::try_parse(value, context)?.into()
                 }
-                WrapBaseValueType::Quat => QuaternionPointDefinition::parse(value, context).into(),
+                WrapBaseValueType::Quat => QuaternionPointDefinition::try_parse(value, context)?.into(),
                 WrapBaseValueType::Unknown => {
                     return Err("point definition value type cannot be unknown".to_owned());
                 }
