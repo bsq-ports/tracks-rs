@@ -71,7 +71,17 @@ fn reports_event_json_errors() {
         let holder = tracks_holder_create();
         tracks_holder_add_track(holder, track_create_named(c"a".as_ptr()));
 
-        let cases: [(&CStr, *const c_char, &str); 3] = [
+        let cases: [(&CStr, *const c_char, &str); 5] = [
+            (
+                cr#"{"b": 0, "t": "AnimateTrack", "d": {"track": "a", "dissolve": [1], "offsetPosition": "bad"}}"#,
+                cr#"{"bad": [[0, 0, 0, 0], null]}"#.as_ptr(),
+                "null keyframe",
+            ),
+            (
+                cr#"{"b": 0, "t": "AssignPathAnimation", "d": {"track": "a", "dissolve": [[0, 0], null]}}"#,
+                std::ptr::null(),
+                "null keyframe",
+            ),
             (c"{not json", std::ptr::null(), "line 1 column"),
             (
                 cr#"{"b": 0, "t": "AnimateTrack", "d": {"track": "missing", "dissolve": [[0, 0]]}}"#,
@@ -187,7 +197,17 @@ fn point_definitions_from_json_text() {
         assert!(!base.is_null());
         base_point_definition_free(base);
 
-        for bad in [c"{oops", c"[]", c"{}"] {
+        for bad in [c"[null, [1, 1]]", c"[[0, 0], null, [1, 1]]", c"[[0, 0], null]"] {
+            let def = tracks_make_base_point_definition_from_json(
+                bad.as_ptr(),
+                WrapBaseValueType::Float,
+                &mut context,
+            );
+            assert!(def.is_null(), "{bad:?} should be rejected");
+            assert!(take_error().unwrap().contains("null keyframe"));
+        }
+
+        for bad in [c"{oops", c"[]", c"{}", c"[[0, 0], null, [1, 1]]"] {
             let def = tracks_make_float_point_definition_from_json(bad.as_ptr(), &mut context);
             assert!(def.is_null(), "{bad:?} should be rejected");
             assert!(take_error().is_some());

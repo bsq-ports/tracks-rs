@@ -14,6 +14,37 @@ use tracks_rs::{
 use tracks_rs::point_data::PointDataLike;
 
 #[test]
+fn rejects_null_keyframes_in_inline_and_named_paths() {
+    let mut context = BaseProviderContext::new();
+    let mut named = HashMap::default();
+    let curve = json!([[0, 0, 0, 0], null, [1, 2, 3, 1]]);
+    named.insert("path".to_owned(), curve.clone());
+    for value in [curve, json!("path")] {
+        let result = PathPropertiesMap::deserialize(
+            json!({"dissolve": [1], "offsetPosition": value}),
+            &HashMap::default(),
+            &mut context,
+            &named,
+        );
+        assert!(matches!(result, Err(e) if e.to_string().contains("null keyframe")));
+    }
+
+    // An explicit property reset is different from a missing point in a curve.
+    let map = PathPropertiesMap::deserialize(
+        json!({"dissolve": [1], "offsetPosition": null}),
+        &HashMap::default(),
+        &mut context,
+        &named,
+    )
+    .unwrap();
+    assert!(map.offset_position.interpolate(0.0, &context).is_none());
+    assert_eq!(
+        map.dissolve.interpolate(0.0, &context).unwrap().as_float(),
+        Some(1.0)
+    );
+}
+
+#[test]
 fn deserializes_path_properties_map() {
     let json = json!({
         "offsetPosition": [
