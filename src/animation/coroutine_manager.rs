@@ -278,6 +278,10 @@ impl CoroutineManager {
 
                 // each repeat restarts the iteration one duration later
                 while flow.is_break() && task.repeat > 0 {
+                    // The last static point can precede the end of the iteration.
+                    if !task.timing.has_finished(song_time) {
+                        return ControlFlow::Continue(());
+                    }
                     task.repeat -= 1;
                     task.timing.start_song_time += task.timing.duration_song_time;
                     flow = run(&task.timing);
@@ -1240,6 +1244,37 @@ mod tests {
         cm.poll_events(SongTime::new(3.5), &ctx, &mut holder);
         assert_eq!(dissolve(&holder), 10.0);
         assert!(cm.coroutines.is_empty(), "all repeats should have finished");
+    }
+
+    #[test]
+    fn early_last_point_waits_for_the_repeat_boundary() {
+        let mut cm = CoroutineManager::default();
+        let ctx = BaseProviderContext::new();
+        let mut holder = TracksHolder::new();
+        let key = holder.add_track(Track::default());
+        let point = |v, t| {
+            BasicPointData::new(ModifierValues::Static(v), t, false, vec![], NoodleEasing::EaseLinear)
+        };
+        let event = EventData {
+            raw_duration: BpmTime::new(1.0),
+            easing: NoodleEasing::EaseLinear,
+            repeat: 2,
+            start_song_time: SongTime::new(0.0),
+            property: EventType::AnimateTrack(ValuePropertyHandle::new("dissolve")),
+            track_key: key,
+            point_data: Some(BasePointDefinition::Float(BasicPointDefinition::new(vec![
+                point(0.0, 0.0),
+                point(1.0, 0.5),
+            ]))),
+        };
+
+        cm.start_event_coroutine(60.0, SongTime::new(0.75), &ctx, &mut holder, event);
+        for (time, expected) in [(0.75, 1.0), (1.0, 0.0), (1.75, 1.0), (2.25, 0.5), (3.0, 1.0)] {
+            cm.poll_events(SongTime::new(time), &ctx, &mut holder);
+            let value = holder.get_track(key).unwrap().properties.dissolve.get_value().unwrap();
+            assert_eq!(value.as_float(), Some(expected), "at {time} s");
+        }
+        assert!(cm.coroutines.is_empty());
     }
 
     #[test]
