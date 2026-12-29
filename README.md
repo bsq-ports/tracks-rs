@@ -6,6 +6,17 @@ This README gives short explanations and tiny examples to get started with the m
 
 ---
 
+## Language bindings
+
+The crate exposes a panic-safe C ABI (`ffi` feature) and ships .NET/Unity bindings in [`bindings/`](bindings/):
+
+- [`bindings/dotnet`](bindings/dotnet/README.md): **.NET Standard 2.0** and **.NET 10** library, available as a NuGet package with bundled native libraries for Linux, Windows and Android.
+- [`bindings/unity`](bindings/unity/README.md): Unity 2019.4+ UPM package with prebuilt Windows, Linux and Android plugins.
+
+Rust panics are caught at the FFI boundary and reported as host exceptions, so a bad input cannot abort the process. See [`src/ffi/guard.rs`](src/ffi/guard.rs) and [`tests/ffi_panic_safety.rs`](tests/ffi_panic_safety.rs).
+
+---
+
 ## Base providers
 
 Base providers are the runtime sources of values that point definitions and modifiers can read.

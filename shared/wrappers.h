@@ -64,9 +64,12 @@ struct PointDefinition {
   ffi::BasePointDefinition const *ptr;
   bool owned = false;
 
-  PointDefinition(ffi::FFIJsonValue *json, ffi::WrapBaseValueType ty,
-                  ffi::BaseProviderContext *context) {
-    ptr = ffi::tracks_make_base_point_definition(json, ty, context);
+  // Parses `json` (NUL-terminated UTF-8 text). On error `ptr` is null and the
+  // message is available from `ffi::tracks_rs_take_last_error()`.
+  PointDefinition(char const *json, ffi::WrapBaseValueType ty,
+                  ffi::BaseProviderContext *context)
+      : owned(true) {
+    ptr = ffi::tracks_make_base_point_definition_from_json(json, ty, context);
   }
 
   PointDefinition(ffi::BasePointDefinition const *ptr, bool owned)

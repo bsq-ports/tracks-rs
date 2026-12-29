@@ -1,8 +1,9 @@
+use bs_mapping_data::animation::ModifierOperation;
+use bs_mapping_data::easing::NoodleEasing;
 use crate::{
     base_provider_context::BaseProviderContext,
-    easings::functions::Functions,
     modifiers::{
-        ModifierLike, ModifierValues, basic_modifier::BasicModifier, operation::Operation,
+        ModifierLike, ModifierValues, basic_modifier::BasicModifier,
     },
     value_types::ValueType,
 };
@@ -15,7 +16,7 @@ pub struct BasicPointData<T: ValueType> {
     pub smooth: bool,
     /// Heck's `lerpHSV` flag: interpolate into this point in HSV. Only affects colours.
     pub hsv_lerp: bool,
-    easing: Functions,
+    easing: NoodleEasing,
     time: f32,
 }
 
@@ -25,10 +26,10 @@ impl<T: ValueType> BasicPointData<T> {
         time: f32,
         smooth: bool,
         modifiers: Vec<BasicModifier<T>>,
-        easing: Functions,
+        easing: NoodleEasing,
     ) -> Self {
         Self {
-            base_modifier: BasicModifier::new(point, modifiers, Operation::None),
+            base_modifier: BasicModifier::new(point, modifiers, ModifierOperation::OpNone),
             smooth,
             hsv_lerp: false,
             easing,
@@ -44,7 +45,7 @@ impl<T: ValueType> BasicPointData<T> {
 }
 
 impl<T: ValueType> PointDataLike<T> for BasicPointData<T> {
-    fn get_easing(&self) -> Functions {
+    fn get_easing(&self) -> NoodleEasing {
         self.easing
     }
 

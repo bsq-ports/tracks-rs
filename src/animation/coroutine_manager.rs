@@ -278,6 +278,10 @@ impl CoroutineManager {
 
                 // each repeat restarts the iteration one duration later
                 while flow.is_break() && task.repeat > 0 {
+                    // The last static point can precede the end of the iteration.
+                    if !task.timing.has_finished(song_time) {
+                        return ControlFlow::Continue(());
+                    }
                     task.repeat -= 1;
                     task.timing.start_song_time += task.timing.duration_song_time;
                     flow = run(&task.timing);
@@ -358,6 +362,7 @@ fn set_property_value(
 
 #[cfg(test)]
 mod tests {
+    use bs_mapping_data::easing::{EasingFunction, NoodleEasing};
     use super::*;
     use crate::animation::events::{EventData, EventType};
     use crate::animation::track::PathPropertyHandle;
@@ -366,7 +371,6 @@ mod tests {
     use crate::animation::tracks_holder::TracksHolder;
     use crate::base_provider_context::BaseProviderContext;
     use crate::base_value::WrapBaseValueType;
-    use crate::easings::functions::Functions;
     use crate::modifiers::ModifierValues;
     use crate::point_data::basic_point_data::BasicPointData;
     use crate::point_definition::base_point_definition::BasePointDefinition;
@@ -429,20 +433,20 @@ mod tests {
                 0.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
             BasicPointData::new(
                 ModifierValues::Static(10.0),
                 1.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
         ]);
 
         let ev = EventData {
             raw_duration: BpmTime::new(1.0),
-            easing: Functions::EaseLinear,
+            easing: NoodleEasing::EaseLinear,
             repeat: 0,
             start_song_time: SongTime::new(0.0),
             property: EventType::AnimateTrack(ValuePropertyHandle::new("dissolve")),
@@ -486,20 +490,20 @@ mod tests {
                 0.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
             BasicPointData::new(
                 ModifierValues::Static(10.0),
                 1.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
         ]);
 
         let ev_a1 = EventData {
             raw_duration: BpmTime::new(1.0),
-            easing: Functions::EaseLinear,
+            easing: NoodleEasing::EaseLinear,
             repeat: 0,
             start_song_time: SongTime::new(0.0),
             property: EventType::AnimateTrack(ValuePropertyHandle::new("dissolve")),
@@ -516,20 +520,20 @@ mod tests {
                 0.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
             BasicPointData::new(
                 ModifierValues::Static(15.0),
                 1.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
         ]);
 
         let ev_b = EventData {
             raw_duration: BpmTime::new(1.0),
-            easing: Functions::EaseLinear,
+            easing: NoodleEasing::EaseLinear,
             repeat: 0,
             start_song_time: SongTime::new(0.0),
             property: EventType::AnimateTrack(ValuePropertyHandle::new("dissolve")),
@@ -547,20 +551,20 @@ mod tests {
                 0.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
             BasicPointData::new(
                 ModifierValues::Static(Vec4::new(4.0, 4.0, 4.0, 4.0)),
                 1.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
         ]);
 
         let ev_a_color = EventData {
             raw_duration: BpmTime::new(1.0),
-            easing: Functions::EaseLinear,
+            easing: NoodleEasing::EaseLinear,
             repeat: 0,
             start_song_time: SongTime::new(0.0),
             property: EventType::AnimateTrack(ValuePropertyHandle::new("color")),
@@ -577,20 +581,20 @@ mod tests {
                 0.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
             BasicPointData::new(
                 ModifierValues::Static(20.0),
                 1.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
         ]);
 
         let ev_a2 = EventData {
             raw_duration: BpmTime::new(1.0),
-            easing: Functions::EaseLinear,
+            easing: NoodleEasing::EaseLinear,
             repeat: 0,
             start_song_time: SongTime::new(0.0),
             property: EventType::AnimateTrack(ValuePropertyHandle::new("dissolve")),
@@ -658,21 +662,21 @@ mod tests {
                 0.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
             BasicPointData::new(
                 ModifierValues::Static(10.0),
                 1.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
         ]);
 
         // raw_duration 0 -> duration calculation leads to 0 and should immediately set final value
         let ev = EventData {
             raw_duration: BpmTime::new(0.0),
-            easing: Functions::EaseLinear,
+            easing: NoodleEasing::EaseLinear,
             repeat: 0,
             start_song_time: SongTime::new(0.0),
             property: EventType::AnimateTrack(ValuePropertyHandle::new("dissolve")),
@@ -721,20 +725,20 @@ mod tests {
                 0.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
             Vector3PointData::new(
                 ModifierValues::Static(Vec3::new(3.0, 3.0, 3.0)),
                 1.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
         ]);
 
         let ev = EventData {
             raw_duration: BpmTime::new(0.0),
-            easing: Functions::EaseLinear,
+            easing: NoodleEasing::EaseLinear,
             repeat: 0,
             start_song_time: SongTime::new(0.0),
             property: EventType::AssignPathAnimation(PathPropertyHandle::new("definitePosition")),
@@ -801,20 +805,20 @@ mod tests {
                 0.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
             Vector3PointData::new(
                 ModifierValues::Static(Vec3::new(3.0, 3.0, 3.0)),
                 1.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
         ]);
 
         let ev = EventData {
             raw_duration: BpmTime::new(0.0),
-            easing: Functions::EaseLinear,
+            easing: NoodleEasing::EaseLinear,
             repeat: 0,
             start_song_time: SongTime::new(0.0),
             property: EventType::AssignPathAnimation(PathPropertyHandle::new("definitePosition")),
@@ -861,20 +865,20 @@ mod tests {
                 0.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
             Vector3PointData::new(
                 ModifierValues::Static(Vec3::new(3.0, 3.0, 3.0)),
                 1.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
         ]);
 
         let ev = EventData {
             raw_duration: BpmTime::new(1.0),
-            easing: Functions::EaseLinear,
+            easing: NoodleEasing::EaseLinear,
             repeat: 0,
             start_song_time: SongTime::new(0.0),
             property: EventType::AssignPathAnimation(PathPropertyHandle::new("definitePosition")),
@@ -946,21 +950,21 @@ mod tests {
                 0.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
             BasicPointData::new(
                 ModifierValues::Static(10.0),
                 1.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
         ]);
 
         // repeat = 2 -> should run 3 times total
         let ev = EventData {
             raw_duration: BpmTime::new(1.0),
-            easing: Functions::EaseLinear,
+            easing: NoodleEasing::EaseLinear,
             repeat: 2,
             start_song_time: SongTime::new(0.0),
             property: EventType::AnimateTrack(ValuePropertyHandle::new("dissolve")),
@@ -1059,21 +1063,21 @@ mod tests {
                 0.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
             Vector3PointData::new(
                 ModifierValues::Static(Vec3::new(3.0, 3.0, 3.0)),
                 1.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
         ]);
 
         // repeat = 2 -> should run 3 times total
         let ev = EventData {
             raw_duration: BpmTime::new(1.0),
-            easing: Functions::EaseLinear,
+            easing: NoodleEasing::EaseLinear,
             repeat: 2,
             start_song_time: SongTime::new(0.0),
             property: EventType::AssignPathAnimation(PathPropertyHandle::new("definitePosition")),
@@ -1146,7 +1150,7 @@ mod tests {
         // Event with no point_data should call set_null and leave property None
         let ev = EventData {
             raw_duration: BpmTime::new(1.0),
-            easing: Functions::EaseLinear,
+            easing: NoodleEasing::EaseLinear,
             repeat: 0,
             start_song_time: SongTime::new(0.0),
             property: EventType::AnimateTrack(ValuePropertyHandle::new("dissolve")),
@@ -1177,7 +1181,7 @@ mod tests {
         // runs 0..1, 1..2 and 2..3, but is only started at 1.5, halfway through the second iteration
         let event = EventData {
             raw_duration: BpmTime::new(1.0),
-            easing: Functions::EaseLinear,
+            easing: NoodleEasing::EaseLinear,
             repeat: 2,
             start_song_time: SongTime::new(0.0),
             property: EventType::AnimateTrack(handle.clone()),
@@ -1188,14 +1192,14 @@ mod tests {
                     0.0,
                     false,
                     vec![],
-                    Functions::EaseLinear,
+                    NoodleEasing::EaseLinear,
                 ),
                 BasicPointData::new(
                     ModifierValues::Static(10.0),
                     1.0,
                     false,
                     vec![],
-                    Functions::EaseLinear,
+                    NoodleEasing::EaseLinear,
                 ),
             ]))),
         };
@@ -1243,6 +1247,37 @@ mod tests {
     }
 
     #[test]
+    fn early_last_point_waits_for_the_repeat_boundary() {
+        let mut cm = CoroutineManager::default();
+        let ctx = BaseProviderContext::new();
+        let mut holder = TracksHolder::new();
+        let key = holder.add_track(Track::default());
+        let point = |v, t| {
+            BasicPointData::new(ModifierValues::Static(v), t, false, vec![], NoodleEasing::EaseLinear)
+        };
+        let event = EventData {
+            raw_duration: BpmTime::new(1.0),
+            easing: NoodleEasing::EaseLinear,
+            repeat: 2,
+            start_song_time: SongTime::new(0.0),
+            property: EventType::AnimateTrack(ValuePropertyHandle::new("dissolve")),
+            track_key: key,
+            point_data: Some(BasePointDefinition::Float(BasicPointDefinition::new(vec![
+                point(0.0, 0.0),
+                point(1.0, 0.5),
+            ]))),
+        };
+
+        cm.start_event_coroutine(60.0, SongTime::new(0.75), &ctx, &mut holder, event);
+        for (time, expected) in [(0.75, 1.0), (1.0, 0.0), (1.75, 1.0), (2.25, 0.5), (3.0, 1.0)] {
+            cm.poll_events(SongTime::new(time), &ctx, &mut holder);
+            let value = holder.get_track(key).unwrap().properties.dissolve.get_value().unwrap();
+            assert_eq!(value.as_float(), Some(expected), "at {time} s");
+        }
+        assert!(cm.coroutines.is_empty());
+    }
+
+    #[test]
     fn repeat_event_restarts_once() {
         let mut cm = CoroutineManager::default();
         let ctx = BaseProviderContext::new();
@@ -1259,20 +1294,20 @@ mod tests {
                 0.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
             BasicPointData::new(
                 ModifierValues::Static(10.0),
                 1.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
         ]);
 
         let ev = EventData {
             raw_duration: BpmTime::new(1.0),
-            easing: Functions::EaseLinear,
+            easing: NoodleEasing::EaseLinear,
             repeat: 1,
             start_song_time: SongTime::new(0.0),
             property: EventType::AnimateTrack(ValuePropertyHandle::new("dissolve")),
@@ -1338,20 +1373,20 @@ mod tests {
                 0.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
             BasicPointData::new(
                 ModifierValues::Static(10.0),
                 1.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
         ]);
 
         let ev = EventData {
             raw_duration: BpmTime::new(1.0),
-            easing: Functions::EaseLinear,
+            easing: NoodleEasing::EaseLinear,
             repeat: 0,
             start_song_time: SongTime::new(0.0),
             property: EventType::AnimateTrack(ValuePropertyHandle::new("dissolve")),
@@ -1425,20 +1460,20 @@ mod tests {
                 0.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
             BasicPointData::new(
                 ModifierValues::Static(10.0),
                 1.0,
                 false,
                 vec![],
-                Functions::EaseLinear,
+                NoodleEasing::EaseLinear,
             ),
         ]);
 
         // common parameters
         let duration = 1.0_f32;
-        let easing = Functions::EaseLinear;
+        let easing = NoodleEasing::EaseLinear;
         let non_lazy = true;
         let repeat = 1; // run twice total
 

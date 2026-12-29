@@ -1,4 +1,5 @@
-use super::{ModifierLike, operation::Operation};
+use bs_mapping_data::animation::ModifierOperation;
+use super::ModifierLike;
 use super::{ModifierValues, shared_has_base_provider};
 use crate::base_provider_context::BaseProviderContext;
 use crate::providers::AbstractValueProvider;
@@ -15,14 +16,14 @@ pub struct BasicModifier<T: ValueType> {
     values: ModifierValues<T>,
     has_base_provider: bool,
     modifiers: Vec<BasicModifier<T>>,
-    operation: Operation,
+    operation: ModifierOperation,
 }
 
 impl<T: ValueType> BasicModifier<T> {
     pub fn new(
         point: ModifierValues<T>,
         modifiers: Vec<BasicModifier<T>>,
-        operation: Operation,
+        operation: ModifierOperation,
     ) -> Self {
         // fold fully static nested modifiers into the point, so evaluating it is a single match.
         // nested modifiers were folded when they were built, so a static subtree is already flat
@@ -57,6 +58,10 @@ impl<T: ValueType> BasicModifier<T> {
 impl<T: ValueType> ModifierLike<T> for BasicModifier<T> {
     const VALUE_COUNT: usize = T::VALUE_COUNT;
 
+    fn get_raw_point(&self) -> T {
+        self.values.as_static_values().copied().unwrap_or_default()
+    }
+
     fn get_modified_point(&self, context: &BaseProviderContext) -> T {
         let original_point = match &self.values {
             ModifierValues::Static(s) => *s,
@@ -74,16 +79,12 @@ impl<T: ValueType> ModifierLike<T> for BasicModifier<T> {
         })
     }
 
-    fn get_raw_point(&self) -> T {
-        self.values.as_static_values().copied().unwrap_or_default()
-    }
-
-    fn get_operation(&self) -> Operation {
-        self.operation
-    }
-
     fn has_base_provider(&self) -> bool {
         self.has_base_provider
+    }
+
+    fn get_operation(&self) -> ModifierOperation {
+        self.operation
     }
 }
 
@@ -95,13 +96,13 @@ mod tests {
     use super::*;
     use crate::providers::{ValueProvider, r#static::StaticValues};
 
-    type Make<T> = fn(ModifierValues<T>, Vec<BasicModifier<T>>, Operation) -> BasicModifier<T>;
+    type Make<T> = fn(ModifierValues<T>, Vec<BasicModifier<T>>, ModifierOperation) -> BasicModifier<T>;
 
     /// Builds the struct directly, skipping the folding in `new`.
     fn unfolded<T: ValueType>(
         values: ModifierValues<T>,
         modifiers: Vec<BasicModifier<T>>,
-        operation: Operation,
+        operation: ModifierOperation,
     ) -> BasicModifier<T> {
         BasicModifier {
             values,
@@ -117,16 +118,16 @@ mod tests {
         make(
             ModifierValues::Static(point),
             vec![
-                leaf(a, Operation::Add),
+                leaf(a, ModifierOperation::OpAdd),
                 make(
                     ModifierValues::Static(b),
-                    vec![leaf(a, Operation::Mul)],
-                    Operation::Mul,
+                    vec![leaf(a, ModifierOperation::OpMul)],
+                    ModifierOperation::OpMul,
                 ),
-                leaf(b, Operation::Div),
-                leaf(a, Operation::Sub),
+                leaf(b, ModifierOperation::OpDiv),
+                leaf(a, ModifierOperation::OpSub),
             ],
-            Operation::None,
+            ModifierOperation::OpNone,
         )
     }
 
@@ -170,15 +171,15 @@ mod tests {
             ))])
         };
         let static_leaf =
-            || BasicModifier::new(ModifierValues::Static(1.0), vec![], Operation::Add);
+            || BasicModifier::new(ModifierValues::Static(1.0), vec![], ModifierOperation::OpAdd);
 
-        let dynamic_point = BasicModifier::new(dynamic(), vec![static_leaf()], Operation::None);
+        let dynamic_point = BasicModifier::new(dynamic(), vec![static_leaf()], ModifierOperation::OpNone);
         assert_eq!(dynamic_point.modifiers.len(), 1);
 
         let dynamic_child = BasicModifier::new(
             ModifierValues::Static(1.0),
-            vec![BasicModifier::new(dynamic(), vec![], Operation::Add)],
-            Operation::None,
+            vec![BasicModifier::new(dynamic(), vec![], ModifierOperation::OpAdd)],
+            ModifierOperation::OpNone,
         );
         assert_eq!(dynamic_child.modifiers.len(), 1);
         assert_eq!(

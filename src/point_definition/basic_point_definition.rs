@@ -1,12 +1,12 @@
 use std::rc::Rc;
-
+use bs_mapping_data::animation::{ModifierOperation, PointFlag, Spline};
+use bs_mapping_data::easing::NoodleEasing;
 use smallvec::SmallVec;
 
 use crate::{
     base_provider_context::BaseProviderContext,
     base_value::WrapBaseValueType,
-    easings::functions::Functions,
-    modifiers::{ModifierValues, basic_modifier::BasicModifier, operation::Operation},
+    modifiers::{ModifierValues, basic_modifier::BasicModifier},
     point_data::{PointDataLike, basic_point_data::BasicPointData},
     prelude::{AbstractValueProvider, ValueProvider},
     value_types::ValueType,
@@ -33,16 +33,30 @@ impl<T: ValueType> PointDefinitionLike<T> for BasicPointDefinition<T> {
             .any(|p| PointDataLike::has_base_provider(p))
     }
 
-    fn new(points: Vec<Self::PointData>) -> Self {
-        Self {
-            points: Rc::from(points),
+    fn interpolate_points(
+        &self,
+        l: &Self::PointData,
+        r: &Self::PointData,
+        _l_index: usize,
+        _r_index: usize,
+        time: f32,
+        context: &BaseProviderContext,
+    ) -> T {
+        let point_l = PointDataLike::get_point(l, context);
+        let point_r = PointDataLike::get_point(r, context);
+
+        // like Heck, the flag on the right-hand point picks the interpolation
+        if r.hsv_lerp {
+            T::value_lerp_hsv(point_l, point_r, time)
+        } else {
+            T::value_lerp(point_l, point_r, time)
         }
     }
 
     fn create_modifier(
         values: SmallVec<[ValueProvider; 1]>,
         modifiers: Vec<BasicModifier<T>>,
-        operation: Operation,
+        operation: ModifierOperation,
         context: &BaseProviderContext,
     ) -> BasicModifier<T> {
         let val: ModifierValues<T> = match values.as_slice() {
@@ -68,9 +82,10 @@ impl<T: ValueType> PointDefinitionLike<T> for BasicPointDefinition<T> {
 
     fn create_point_data(
         values: SmallVec<[ValueProvider; 1]>,
-        flags: Vec<String>,
         modifiers: Vec<Self::Modifier>,
-        easing: Functions,
+        flags: &[PointFlag],
+        easing: NoodleEasing,
+        spline: Option<&Spline>,
         context: &BaseProviderContext,
     ) -> Self::PointData {
         // If one value is present and it contains two floats, the first is the point value and the second is time.
@@ -98,9 +113,9 @@ impl<T: ValueType> PointDefinitionLike<T> for BasicPointDefinition<T> {
             }
         };
 
-        let smooth = flags.iter().any(|f| f == "splineCatmullRom");
+        let smooth = matches!(spline, Some(Spline::CatmullRom));
 
-        let hsv_lerp = flags.iter().any(|f| f == "lerpHSV");
+        let hsv_lerp = flags.contains(&PointFlag::LerpHSV);
 
         BasicPointData::new(value, time, smooth, modifiers, easing).with_hsv_lerp(hsv_lerp)
     }
@@ -113,23 +128,9 @@ impl<T: ValueType> PointDefinitionLike<T> for BasicPointDefinition<T> {
         T::base_type()
     }
 
-    fn interpolate_points(
-        &self,
-        l: &Self::PointData,
-        r: &Self::PointData,
-        _l_index: usize,
-        _r_index: usize,
-        time: f32,
-        context: &BaseProviderContext,
-    ) -> T {
-        let point_l = PointDataLike::get_point(l, context);
-        let point_r = PointDataLike::get_point(r, context);
-
-        // like Heck, the flag on the right-hand point picks the interpolation
-        if r.hsv_lerp {
-            T::value_lerp_hsv(point_l, point_r, time)
-        } else {
-            T::value_lerp(point_l, point_r, time)
+    fn new(points: Vec<Self::PointData>) -> Self {
+        Self {
+            points: Rc::from(points),
         }
     }
 }

@@ -6,7 +6,7 @@
     "name": "tracks-rs",
     "id": "tracks-rs",
     "version": "0.1.0",
-    "url": "https://github.com/Futuremappermydud/tracks-rs",
+    "url": "https://github.com/bsq-ports/tracks-rs",
     "additionalData": {
       "overrideSoName": "libtracks_rs.so",
       "cmake": false,

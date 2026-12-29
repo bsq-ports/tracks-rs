@@ -1,4 +1,5 @@
-use super::{ModifierLike, operation::Operation, shared_has_base_provider};
+use bs_mapping_data::animation::ModifierOperation;
+use super::{ModifierLike, shared_has_base_provider};
 use crate::prelude::{AbstractValueProvider, ValueProvider};
 use crate::value_types::ValueType;
 use crate::{base_provider_context::BaseProviderContext, quaternion_utils::QuaternionUtilsExt};
@@ -28,14 +29,14 @@ pub struct QuaternionModifier {
     values: QuaternionValues,
     has_base_provider: bool,
     modifiers: Vec<QuaternionModifier>,
-    operation: Operation,
+    operation: ModifierOperation,
 }
 
 impl QuaternionModifier {
     pub fn new(
         point: QuaternionValues,
         modifiers: Vec<QuaternionModifier>,
-        operation: Operation,
+        operation: ModifierOperation,
     ) -> Self {
         // fold fully static nested modifiers into the point, so evaluating it skips the euler conversion.
         // nested modifiers were folded when they were built, so a static subtree is already flat
@@ -109,6 +110,13 @@ impl QuaternionModifier {
 impl ModifierLike<Quat> for QuaternionModifier {
     const VALUE_COUNT: usize = 3;
 
+    fn get_raw_point(&self) -> Quat {
+        match self.values {
+            QuaternionValues::Static(_, q) => q,
+            _ => Quat::IDENTITY,
+        }
+    }
+
     fn get_modified_point(&self, context: &BaseProviderContext) -> Quat {
         if self.modifiers.is_empty() && matches!(self.values, QuaternionValues::Static(_, _)) {
             return self.get_raw_point();
@@ -119,19 +127,12 @@ impl ModifierLike<Quat> for QuaternionModifier {
         Quat::from_unity_euler_degrees(Vec3::new(vector_point.x, vector_point.y, vector_point.z))
     }
 
-    fn get_raw_point(&self) -> Quat {
-        match self.values {
-            QuaternionValues::Static(_, q) => q,
-            _ => Quat::IDENTITY,
-        }
-    }
-
-    fn get_operation(&self) -> Operation {
-        self.operation
-    }
-
     fn has_base_provider(&self) -> bool {
         self.has_base_provider
+    }
+
+    fn get_operation(&self) -> ModifierOperation {
+        self.operation
     }
 }
 
@@ -140,20 +141,20 @@ mod tests {
     use super::*;
 
     fn tree(
-        make: fn(QuaternionValues, Vec<QuaternionModifier>, Operation) -> QuaternionModifier,
+        make: fn(QuaternionValues, Vec<QuaternionModifier>, ModifierOperation) -> QuaternionModifier,
     ) -> QuaternionModifier {
         let euler = |v: Vec3| QuaternionValues::Static(v, Quat::from_unity_euler_degrees(v));
         make(
             euler(Vec3::new(10.0, 20.0, 30.0)),
             vec![
-                make(euler(Vec3::new(5.0, 0.0, -5.0)), vec![], Operation::Add),
+                make(euler(Vec3::new(5.0, 0.0, -5.0)), vec![], ModifierOperation::OpAdd),
                 make(
                     euler(Vec3::splat(2.0)),
-                    vec![make(euler(Vec3::splat(0.5)), vec![], Operation::Mul)],
-                    Operation::Mul,
+                    vec![make(euler(Vec3::splat(0.5)), vec![], ModifierOperation::OpMul)],
+                    ModifierOperation::OpMul,
                 ),
             ],
-            Operation::None,
+            ModifierOperation::OpNone,
         )
     }
 

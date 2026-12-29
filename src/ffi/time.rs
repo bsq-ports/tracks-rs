@@ -7,9 +7,12 @@ pub struct CTimeUnit(u64, u32);
 
 #[unsafe(no_mangle)]
 pub extern "C" fn get_time() -> CTimeUnit {
-    let t = SystemTime::now();
+    // Panic firewall: a Rust panic must never unwind into the host.
+    crate::ffi::guard::catch("get_time", unsafe { std::mem::zeroed() }, || {
+        let t = SystemTime::now();
 
-    t.into()
+        t.into()
+    })
 }
 
 impl From<SystemTime> for CTimeUnit {
