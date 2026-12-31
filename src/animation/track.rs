@@ -43,7 +43,7 @@ pub const V2_DEFINITE_POSITION: &str = "_definitePosition";
 pub const V2_DISSOLVE: &str = "_dissolve";
 pub const V2_DISSOLVE_ARROW: &str = "_dissolveArrow";
 pub const V2_TIME: &str = "_time";
-pub const V2_CUTTABLE: &str = "_cuttable";
+pub const V2_CUTTABLE: &str = "_interactable";
 pub const V2_COLOR: &str = "_color";
 pub const V2_ATTENTUATION: &str = "_attenuation";
 pub const V2_FOG_OFFSET: &str = "_offset";
@@ -552,7 +552,7 @@ impl Display for PropertyNames {
             PropertyNames::Dissolve => write!(f, "{DISSOLVE}"),
             PropertyNames::DissolveArrow => write!(f, "{DISSOLVE_ARROW}"),
             PropertyNames::Time => write!(f, "{TIME}"),
-            PropertyNames::Cuttable => write!(f, "{V2_CUTTABLE}"),
+            PropertyNames::Cuttable => write!(f, "{INTERACTABLE}"),
             PropertyNames::Color => write!(f, "{COLOR}"),
             PropertyNames::Attentuation => write!(f, "{ATTENUATION}"),
             PropertyNames::FogOffset => write!(f, "{FOG_OFFSET}"),
